@@ -56,8 +56,16 @@ class PgCursorWrapper:
     def __init__(self, raw_cursor):
         self._cur = raw_cursor
         self.lastrowid = None
+        self._is_pragma = False
 
     def execute(self, sql: str, params=()):
+        stripped = sql.lstrip().upper()
+        if stripped.startswith("PRAGMA "):
+            self._is_pragma = True
+            self.lastrowid = None
+            return self
+
+        self._is_pragma = False
         pg_sql = _adapt_sql_for_postgres(sql)
         if pg_sql.lstrip().upper().startswith("INSERT ") and "RETURNING" not in pg_sql.upper():
             try:
@@ -72,11 +80,14 @@ class PgCursorWrapper:
         return self
 
     def fetchone(self):
+        if self._is_pragma:
+            return None
         return self._cur.fetchone()
 
     def fetchall(self):
+        if self._is_pragma:
+            return []
         return self._cur.fetchall()
-
 
 class PgConnectionWrapper:
     def __init__(self, raw_conn):
