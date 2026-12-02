@@ -688,7 +688,135 @@ def update_merchant_plan(
     background_tasks.add_task(notify_developer_activity, f"PLAN UPDATED: {new_plan.upper()}", store_name, email, new_plan)
     return {"status": "updated", "merchant_id": merchant_id, "plan_tier": new_plan}
 
+import urllib.request
+import urllib.error
 
+
+class ShopifyIntegrationRequest(BaseModel):
+    shop_domain: str
+    shopify_access_token: str
+
+
+@app.post("/api/integrations/shopify")
+def save_shopify_integration(
+    req: ShopifyIntegrationRequest,
+    x_api_key: Optional[str] = Header(default=None),
+):
+    """Save a merchant's Shopify store domain and Admin API access token."""
+    merchant_id = resolve_merchant(x_api_key)
+    clean_domain = req.shop_domain.strip().lower().replace("https://", "").replace("http://", "").rstrip("/")
+    if clean_domain and not clean_domain.endswith(".myshopify.com"):
+        clean_domain = f"{clean_domain}.myshopify.com"
+
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        "UPDATE merchants SET shop_domain = ?, shopify_access_token = ? WHERE id = ?",
+        (clean_domain, req.shopify_access_token.strip(), merchant_id),
+    )
+    conn.commit()
+    conn.close()
+    return {"status": "connected", "shop_domain": clean_domain}
+
+
+def _shopify_api_call(shop_domain: str, access_token: str, path: str, method: str = "GET", payload: dict = None):
+    url = f"https://{shop_domain}/admin/api/2025-10/{path.lstrip('/')}"
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req = urllib.request.Request(
+        url,
+        data=data,
+        method=method,
+        headers={
+            "X-Shopify-Access-Token": access_token,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=8) as resp:
+        body = resp.read().decode("utf-8")
+        return json.loads(body) if body else {}
+
+
+def apply_shopify_risk_actions(
+    merchant_id: int,
+    shopify_order_id: str,
+    decision: str,
+    risk_score: int,
+    reasons: list,
+):
+    """Tag risky orders in Shopify Admin and place a Fulfillment Hold on DECLINE / REVIEW."""
+    decision = (decision or "APPROVE").upper()
+    numeric_order_id = "".join(ch for ch in str(shopify_order_id) if ch.isdigit())
+    if not numeric_order_id:
+        return {"skipped": "No numeric Shopify order ID"}
+
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        "SELECT shop_domain, shopify_access_token FROM merchants WHERE id = ?",
+        (merchant_id,),
+    )
+    row = cur.fetchone()
+    conn.close()
+
+    if not row or not row["shop_domain"] or not row["shopify_access_token"]:
+        return {"skipped": "Shopify Admin credentials not configured for this workspace"}
+
+    shop_domain = row["shop_domain"]
+    token = row["shopify_access_token"]
+    actions_taken = []
+
+    try:
+        # 1. Fetch existing order tags and append FraudShield tag + risk note
+        order_resp = _shopify_api_call(shop_domain, token, f"orders/{numeric_order_id}.json", "GET")
+        existing_tags = order_resp.get("order", {}).get("tags", "")
+        tag_list = [t.strip() for t in existing_tags.split(",") if t.strip()]
+        new_tag = f"FraudShield-{decision}"
+        if new_tag not in tag_list:
+            tag_list.append(new_tag)
+
+        reason_summary = "; ".join(str(r) for r in (reasons or [])[:3]) or "Automated telemetry check"
+        _shopify_api_call(
+            shop_domain,
+            token,
+            f"orders/{numeric_order_id}.json",
+            "PUT",
+            {
+                "order": {
+                    "id": int(numeric_order_id),
+                    "tags": ", ".join(tag_list),
+                    "note": f"[FraudShield AI] Decision: {decision} (Score: {risk_score}/100) — {reason_summary}",
+                }
+            },
+        )
+        actions_taken.append(f"Tagged {new_tag}")
+
+        # 2. If DECLINE or REVIEW, place a Fulfillment Hold on open fulfillment orders
+        if decision in ("DECLINE", "REVIEW"):
+            fo_resp = _shopify_api_call(
+                shop_domain, token, f"orders/{numeric_order_id}/fulfillment_orders.json", "GET"
+            )
+            for fo in fo_resp.get("fulfillment_orders", []):
+                if fo.get("status") in ("open", "scheduled"):
+                    fo_id = fo["id"]
+                    _shopify_api_call(
+                        shop_domain,
+                        token,
+                        f"fulfillment_orders/{fo_id}/hold.json",
+                        "POST",
+                        {
+                            "fulfillment_hold": {
+                                "reason": "high_risk_of_fraud",
+                                "reason_notes": f"FraudShield AI {decision} (Score {risk_score}/100): {reason_summary}"[:250],
+                            }
+                        },
+                    )
+                    actions_taken.append(f"Held FulfillmentOrder #{fo_id}")
+
+        return {"status": "ok", "actions": actions_taken}
+    except Exception as exc:
+        return {"status": "error", "detail": str(exc)}
+    
 @app.post("/api/webhook/shopify")
 async def shopify_webhook(
     request: Request,
@@ -729,7 +857,22 @@ async def shopify_webhook(
         discount_code=(order.get("discount_codes") or [{}])[0].get("code", "") if order.get("discount_codes") else "",
         quantity=sum(int(item.get("quantity", 1)) for item in (order.get("line_items") or [])) or 1,
     )
-    return analyze_endpoint(tx_req, x_api_key=resolved_key)
+
+    result = analyze_endpoint(tx_req, x_api_key=resolved_key)
+
+    # Trigger Shopify Admin auto-tagging & fulfillment hold using Shopify's numeric order ID
+    shopify_numeric_id = str(order.get("id") or "")
+    if shopify_numeric_id and isinstance(result, dict):
+        result["shopify_sync"] = apply_shopify_risk_actions(
+            merchant_id=merchant_id,
+            shopify_order_id=shopify_numeric_id,
+            decision=result.get("decision", "APPROVE"),
+            risk_score=int(result.get("risk_score", 0)),
+            reasons=result.get("reasons") or [],
+        )
+
+    return result
+
 
 from consortium_ml import (
     check_and_update_consortium,
@@ -744,7 +887,6 @@ class AccountLifecycleEvent(BaseModel):
     ip_address: Optional[str] = ""
     ip_country: Optional[str] = "India"
     device_hash: Optional[str] = ""
-
 
 @app.post("/api/events/account")
 def evaluate_account_lifecycle(evt: AccountLifecycleEvent, x_api_key: Optional[str] = Header(default=None)):

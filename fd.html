@@ -200,7 +200,7 @@
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
         <div>
           <h2 class="text-lg font-bold text-white">E-Commerce Bulk Excel / CSV Auditor (Shopify, WooCommerce &amp; Custom)</h2>
-          <p class="text-xs text-slate-400">Upload native Shopify order exports or custom .xlsx/.csv sheets to detect COD/RTO risk, promo abuse, fraud rings, and card testing—saved directly to SQLite.</p>
+          <p class="text-xs text-slate-400">Upload native Shopify order exports or custom .xlsx/.csv sheets to detect COD/RTO risk, promo abuse, fraud rings, and card testing—saved directly to PostgreSQL.</p>
         </div>
         <button type="button" onclick="downloadTemplate()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-cyan-400 text-xs font-semibold rounded-xl border border-slate-700 cursor-pointer">Download Sample Excel Template (.xlsx)</button>
       </div>
@@ -245,11 +245,11 @@
       </div>
     </div>
 
-    <!-- TAB 4: RULES & WHITELIST SETTINGS -->
+    <!-- TAB 4: RULES, SHOPIFY AUTO-HOLD & WHITELIST SETTINGS -->
     <div id="view-settings" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
       <div class="border-b border-slate-800 pb-4">
-        <h2 class="text-lg font-bold text-white">Risk Thresholds &amp; VIP Whitelist</h2>
-        <p class="text-xs text-slate-400">Customize scoring thresholds and exempt trusted VIP emails or corporate domains from automated flags.</p>
+        <h2 class="text-lg font-bold text-white">Risk Thresholds, Shopify Auto-Hold &amp; VIP Whitelist</h2>
+        <p class="text-xs text-slate-400">Customize scoring thresholds, connect your Shopify Admin API for automatic risk tagging &amp; fulfillment holds, and manage VIP exemptions.</p>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div class="space-y-3 bg-slate-950 p-4 rounded-xl border border-slate-800">
@@ -270,115 +270,151 @@
           <button type="button" onclick="saveSettings()" class="px-4 py-2 bg-cyan-500 text-slate-950 font-bold text-xs rounded-lg cursor-pointer">Update Whitelist</button>
         </div>
       </div>
+
+      <!-- Shopify Admin Auto-Tag & Fulfillment Hold Card -->
+      <div class="bg-slate-950/90 border border-emerald-500/30 rounded-2xl p-6">
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+          SHOPIFY ADMIN API • AUTO-HOLD
+        </span>
+        <h3 class="text-lg font-bold text-white mt-2">Shopify Auto-Tagging &amp; Fulfillment Hold</h3>
+        <p class="text-sm text-slate-400 mt-1">
+          Automatically tag orders (<code class="text-emerald-300">FraudShield-DECLINE</code> / <code class="text-amber-300">FraudShield-REVIEW</code>) and place a <code class="text-slate-300">high_risk_of_fraud</code> fulfillment hold inside Shopify Admin.
+        </p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <input
+            id="shopifyDomainInput"
+            type="text"
+            placeholder="your-store.myshopify.com"
+            class="px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500"
+          />
+          <input
+            id="shopifyTokenInput"
+            type="password"
+            placeholder="shpat_xxxxxxxxxxxxxxxxxxxxxxxx"
+            class="px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500"
+          />
+        </div>
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <span id="shopifyConnectStatus" class="text-xs text-slate-400">Required scopes: <code class="text-slate-300">write_orders</code>, <code class="text-slate-300">write_merchant_managed_fulfillment_orders</code></span>
+          <button
+            type="button"
+            onclick="saveShopifyIntegration()"
+            class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition cursor-pointer"
+          >
+            Save Shopify Credentials
+          </button>
+        </div>
+      </div>
+
       <!-- Decision Studio: Shadow-Mode Rule Simulator -->
-<div class="mt-8 bg-slate-900/90 border border-indigo-500/30 rounded-2xl p-6 shadow-xl">
-  <div class="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-slate-800">
-    <div>
-      <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-        SHADOW MODE • ZERO LIVE IMPACT
-      </span>
-      <h3 class="text-lg font-bold text-white mt-2">Decision Studio — Historical Threshold Simulator</h3>
-      <p class="text-sm text-slate-400">
-        Preview how proposed Auto-Decline and Manual Review cutoffs would reclassify up to 500 historical orders before publishing to production.
-      </p>
-    </div>
-    <button
-      id="applyShadowThresholdsBtn"
-      type="button"
-      onclick="applyShadowToLive()"
-      class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition shadow-lg shadow-emerald-950/50"
-    >
-      Promote Shadow Rules to Live
-    </button>
-  </div>
+      <div class="mt-8 bg-slate-950/90 border border-indigo-500/30 rounded-2xl p-6 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-slate-800">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+              SHADOW MODE • ZERO LIVE IMPACT
+            </span>
+            <h3 class="text-lg font-bold text-white mt-2">Decision Studio — Historical Threshold Simulator</h3>
+            <p class="text-sm text-slate-400">
+              Preview how proposed Auto-Decline and Manual Review cutoffs would reclassify up to 500 historical orders before publishing to production.
+            </p>
+          </div>
+          <button
+            id="applyShadowThresholdsBtn"
+            type="button"
+            onclick="applyShadowToLive()"
+            class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition shadow-lg shadow-emerald-950/50 cursor-pointer"
+          >
+            Promote Shadow Rules to Live
+          </button>
+        </div>
 
-  <!-- Interactive Sliders -->
-  <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-    <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
-      <div class="flex justify-between items-center mb-2">
-        <label for="shadowReviewSlider" class="text-sm font-medium text-amber-300">Shadow Manual Review Cutoff</label>
-        <span id="shadowReviewVal" class="text-sm font-bold text-white bg-amber-500/20 border border-amber-500/40 px-2.5 py-0.5 rounded-lg">35</span>
+        <!-- Interactive Sliders -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+          <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4">
+            <div class="flex justify-between items-center mb-2">
+              <label for="shadowReviewSlider" class="text-sm font-medium text-amber-300">Shadow Manual Review Cutoff</label>
+              <span id="shadowReviewVal" class="text-sm font-bold text-white bg-amber-500/20 border border-amber-500/40 px-2.5 py-0.5 rounded-lg">35</span>
+            </div>
+            <input
+              id="shadowReviewSlider"
+              type="range"
+              min="10"
+              max="85"
+              value="35"
+              oninput="onShadowSliderChange()"
+              class="w-full accent-amber-400 cursor-pointer"
+            />
+            <p class="text-xs text-slate-500 mt-1.5">Orders scoring at or above this value trigger OTP / manual analyst queue.</p>
+          </div>
+
+          <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4">
+            <div class="flex justify-between items-center mb-2">
+              <label for="shadowDeclineSlider" class="text-sm font-medium text-rose-300">Shadow Auto-Decline Cutoff</label>
+              <span id="shadowDeclineVal" class="text-sm font-bold text-white bg-rose-500/20 border border-rose-500/40 px-2.5 py-0.5 rounded-lg">65</span>
+            </div>
+            <input
+              id="shadowDeclineSlider"
+              type="range"
+              min="25"
+              max="95"
+              value="65"
+              oninput="onShadowSliderChange()"
+              class="w-full accent-rose-500 cursor-pointer"
+            />
+            <p class="text-xs text-slate-500 mt-1.5">Orders scoring at or above this value are automatically blocked / held.</p>
+          </div>
+        </div>
+
+        <!-- Impact KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
+          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+            <div class="text-xs uppercase tracking-wider text-slate-400">Orders Replayed</div>
+            <div id="simTotalOrders" class="text-2xl font-bold text-white mt-1">0</div>
+            <div id="simFlippedCount" class="text-xs text-indigo-400 mt-1">0 decisions changed</div>
+          </div>
+
+          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+            <div class="text-xs uppercase tracking-wider text-slate-400">Approved GMV Delta</div>
+            <div id="simGmvDelta" class="text-2xl font-bold text-emerald-400 mt-1">₹0</div>
+            <div id="simApprovedGmv" class="text-xs text-slate-400 mt-1">Shadow Approved: ₹0</div>
+          </div>
+
+          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+            <div class="text-xs uppercase tracking-wider text-slate-400">Auto-Approved (Live → Shadow)</div>
+            <div id="simApproveShift" class="text-xl font-bold text-emerald-300 mt-1">0 → 0</div>
+            <div class="text-xs text-slate-500 mt-1">Frictionless checkout flow</div>
+          </div>
+
+          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+            <div class="text-xs uppercase tracking-wider text-slate-400">Auto-Declined (Live → Shadow)</div>
+            <div id="simDeclineShift" class="text-xl font-bold text-rose-300 mt-1">0 → 0</div>
+            <div class="text-xs text-slate-500 mt-1">Blocked COD / RTO &amp; fraud</div>
+          </div>
+        </div>
+
+        <!-- Reclassified Orders Diff Table -->
+        <div class="mt-6 overflow-x-auto border border-slate-800 rounded-xl">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-900 text-slate-400 text-xs uppercase">
+              <tr>
+                <th class="px-4 py-3">Order ID</th>
+                <th class="px-4 py-3">Customer</th>
+                <th class="px-4 py-3">Amount</th>
+                <th class="px-4 py-3">Risk Score</th>
+                <th class="px-4 py-3">Live Decision</th>
+                <th class="px-4 py-3">Shadow Decision</th>
+              </tr>
+            </thead>
+            <tbody id="shadowDiffTableBody" class="divide-y divide-slate-800 text-slate-300">
+              <tr>
+                <td colspan="6" class="px-4 py-6 text-center text-slate-500">
+                  Adjust either slider above to preview historical order reclassifications.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
-      <input
-        id="shadowReviewSlider"
-        type="range"
-        min="10"
-        max="85"
-        value="35"
-        oninput="onShadowSliderChange()"
-        class="w-full accent-amber-400 cursor-pointer"
-      />
-      <p class="text-xs text-slate-500 mt-1.5">Orders scoring at or above this value trigger OTP / manual analyst queue.</p>
-    </div>
-
-    <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
-      <div class="flex justify-between items-center mb-2">
-        <label for="shadowDeclineSlider" class="text-sm font-medium text-rose-300">Shadow Auto-Decline Cutoff</label>
-        <span id="shadowDeclineVal" class="text-sm font-bold text-white bg-rose-500/20 border border-rose-500/40 px-2.5 py-0.5 rounded-lg">65</span>
-      </div>
-      <input
-        id="shadowDeclineSlider"
-        type="range"
-        min="25"
-        max="95"
-        value="65"
-        oninput="onShadowSliderChange()"
-        class="w-full accent-rose-500 cursor-pointer"
-      />
-      <p class="text-xs text-slate-500 mt-1.5">Orders scoring at or above this value are automatically blocked / held.</p>
-    </div>
-  </div>
-
-  <!-- Impact KPI Cards -->
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
-    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4">
-      <div class="text-xs uppercase tracking-wider text-slate-400">Orders Replayed</div>
-      <div id="simTotalOrders" class="text-2xl font-bold text-white mt-1">0</div>
-      <div id="simFlippedCount" class="text-xs text-indigo-400 mt-1">0 decisions changed</div>
-    </div>
-
-    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4">
-      <div class="text-xs uppercase tracking-wider text-slate-400">Approved GMV Delta</div>
-      <div id="simGmvDelta" class="text-2xl font-bold text-emerald-400 mt-1">₹0</div>
-      <div id="simApprovedGmv" class="text-xs text-slate-400 mt-1">Shadow Approved: ₹0</div>
-    </div>
-
-    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4">
-      <div class="text-xs uppercase tracking-wider text-slate-400">Auto-Approved (Live → Shadow)</div>
-      <div id="simApproveShift" class="text-xl font-bold text-emerald-300 mt-1">0 → 0</div>
-      <div class="text-xs text-slate-500 mt-1">Frictionless checkout flow</div>
-    </div>
-
-    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4">
-      <div class="text-xs uppercase tracking-wider text-slate-400">Auto-Declined (Live → Shadow)</div>
-      <div id="simDeclineShift" class="text-xl font-bold text-rose-300 mt-1">0 → 0</div>
-      <div class="text-xs text-slate-500 mt-1">Blocked COD / RTO & fraud</div>
-    </div>
-  </div>
-
-  <!-- Reclassified Orders Diff Table -->
-  <div class="mt-6 overflow-x-auto border border-slate-800 rounded-xl">
-    <table class="w-full text-left text-sm">
-      <thead class="bg-slate-950 text-slate-400 text-xs uppercase">
-        <tr>
-          <th class="px-4 py-3">Order ID</th>
-          <th class="px-4 py-3">Customer</th>
-          <th class="px-4 py-3">Amount</th>
-          <th class="px-4 py-3">Risk Score</th>
-          <th class="px-4 py-3">Live Decision</th>
-          <th class="px-4 py-3">Shadow Decision</th>
-        </tr>
-      </thead>
-      <tbody id="shadowDiffTableBody" class="divide-y divide-slate-800 text-slate-300">
-        <tr>
-          <td colspan="6" class="px-4 py-6 text-center text-slate-500">
-            Adjust either slider above to preview historical order reclassifications.
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-</div>
     </div>
 
     <!-- TAB 5: FOUNDER ADMIN DASHBOARD -->
@@ -399,7 +435,7 @@
       </div>
 
       <div id="admin-locked-notice" class="p-6 rounded-xl bg-slate-950 border border-slate-800 text-center text-xs text-slate-400">
-        Enter your founder admin secret (<code class="text-amber-300">fraudshield_admin_2026</code>) and click <strong class="text-white">Unlock &amp; Refresh</strong> to inspect live SQLite stores and leads.
+        Enter your founder admin secret (<code class="text-amber-300">fraudshield_admin_2026</code>) and click <strong class="text-white">Unlock &amp; Refresh</strong> to inspect live stores and leads.
       </div>
 
       <div id="admin-content-area" class="hidden space-y-6">
@@ -463,29 +499,30 @@
       </div>
     </div>
 
+    <!-- Chargeback Representment Pack Exporter -->
+    <div class="mb-4 bg-slate-900/90 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h4 class="text-sm font-semibold text-white">Chargeback Representment Evidence Pack</h4>
+        <p class="text-xs text-slate-400">Export a printable issuer-ready PDF/HTML dispute dossier with AVS, BIN, IP, and risk telemetry logs.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <input
+          id="disputeOrderIdInput"
+          type="text"
+          placeholder="Enter Order ID (e.g. TXN-97655)"
+          class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+        />
+        <button
+          type="button"
+          onclick="exportDisputePack()"
+          class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition whitespace-nowrap cursor-pointer"
+        >
+          Export Dispute Pack
+        </button>
+      </div>
+    </div>
+
     <!-- RECENT LOGS WITH SEARCH -->
-     <!-- Chargeback Representment Pack Exporter -->
-<div class="mb-4 bg-slate-900/90 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-  <div>
-    <h4 class="text-sm font-semibold text-white">Chargeback Representment Evidence Pack</h4>
-    <p class="text-xs text-slate-400">Export a printable issuer-ready PDF/HTML dispute dossier with AVS, BIN, IP, and risk telemetry logs.</p>
-  </div>
-  <div class="flex items-center gap-2">
-    <input
-      id="disputeOrderIdInput"
-      type="text"
-      placeholder="Enter Order ID (e.g. ORD-9021)"
-      class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-    />
-    <button
-      type="button"
-      onclick="exportDisputePack()"
-      class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition whitespace-nowrap"
-    >
-      Export Dispute Pack
-    </button>
-  </div>
-</div>
     <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
       <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div class="flex items-center gap-3">
@@ -516,7 +553,7 @@
     </div>
   </div>
 
- <!-- TRANSACTION INVESTIGATION & ANALYST OVERRIDE MODAL -->
+  <!-- TRANSACTION INVESTIGATION & ANALYST OVERRIDE MODAL -->
   <div id="tx-modal" onclick="if(event.target === this) closeTxModal()" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
@@ -566,7 +603,7 @@
         <div>
           <label class="block text-slate-400 mb-1">Shopify Webhook URL (Includes Active Store API Key)</label>
           <div class="flex gap-2 mb-2">
-            <input id="modal-webhook-url" type="text" readonly value="http://127.0.0.1:8000/api/webhook/shopify?api_key=fs_live_demo_key_2026" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 font-mono text-slate-300" />
+            <input id="modal-webhook-url" type="text" readonly value="https://fraudshield-ai-v2.onrender.com/api/webhook/shopify?api_key=fs_live_demo_key_2026" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 font-mono text-slate-300" />
             <button type="button" onclick="copyTextValue('modal-webhook-url')" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-semibold cursor-pointer">Copy</button>
           </div>
           <label class="block text-slate-400 mb-1">Webhook HMAC Signing Secret</label>
@@ -664,6 +701,6 @@
   </div>
 
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

@@ -145,6 +145,21 @@ def init_db():
             cur.execute("ALTER TABLE merchants ADD COLUMN email TEXT")
         if "password_hash" not in cols:
             cur.execute("ALTER TABLE merchants ADD COLUMN password_hash TEXT")
+            # Ensure Shopify integration columns exist on both SQLite and PostgreSQL
+    if USE_POSTGRES:
+        cur.execute("ALTER TABLE merchants ADD COLUMN IF NOT EXISTS shop_domain TEXT")
+        cur.execute("ALTER TABLE merchants ADD COLUMN IF NOT EXISTS shopify_access_token TEXT")
+    else:
+        cur.execute("PRAGMA table_info(merchants)")
+        cols = {row["name"] for row in cur.fetchall()}
+        if "email" not in cols:
+            cur.execute("ALTER TABLE merchants ADD COLUMN email TEXT")
+        if "password_hash" not in cols:
+            cur.execute("ALTER TABLE merchants ADD COLUMN password_hash TEXT")
+        if "shop_domain" not in cols:
+            cur.execute("ALTER TABLE merchants ADD COLUMN shop_domain TEXT")
+        if "shopify_access_token" not in cols:
+            cur.execute("ALTER TABLE merchants ADD COLUMN shopify_access_token TEXT")
 
     cur.execute("""
         CREATE TABLE IF NOT EXISTS transactions (
