@@ -528,6 +528,32 @@
           <button type="button" onclick="copyCurrentModalDisputeReport()" class="px-3 py-1.5 bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 rounded-lg text-xs font-semibold cursor-pointer">📋 Copy Dispute / SAR Pack</button>
           <button type="button" onclick="closeTxModal()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold cursor-pointer">Close ✕</button>
         </div>
+        <div class="flex items-center gap-2">
+  <button
+    type="button"
+    onclick="copyDisputePack()"
+    class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition"
+  >
+    Copy Dispute / SAR Pack
+  </button>
+
+  <button
+    id="exportPdfDossierBtn"
+    type="button"
+    onclick="exportCurrentModalDisputePack()"
+    class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
+  >
+    Export PDF Dossier
+  </button>
+
+  <button
+    type="button"
+    onclick="closeCaseModal()"
+    class="px-3 py-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition"
+  >
+    Close ✕
+  </button>
+</div>
       </div>
       <div id="modal-body" class="space-y-4 text-sm"></div>
     </div>

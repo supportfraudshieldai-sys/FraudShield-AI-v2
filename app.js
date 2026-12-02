@@ -1494,3 +1494,24 @@ function exportDisputePack(orderIdFromRow = "") {
   const url = `/api/disputes/generate-pack?transaction_id=${encodeURIComponent(orderId)}&api_key=${encodeURIComponent(apiKey)}`;
   window.open(url, "_blank", "noopener");
 }
+
+function exportCurrentModalDisputePack() {
+  // 1. Prefer an explicit state variable if set when opening the modal
+  let txId = (window.activeCaseTransactionId || "").trim();
+
+  // 2. Otherwise search only inside the visible modal container (not the background table)
+  if (!txId) {
+    const btn = document.getElementById("exportPdfDossierBtn");
+    const modalRoot = btn ? btn.closest("[id*='modal' i], [class*='modal' i], .fixed") : null;
+    const scopeText = (modalRoot ? modalRoot.innerText : document.body.innerText) || "";
+    const match = scopeText.match(/\b(TXN-[A-Za-z0-9_-]+|ORD-[A-Za-z0-9_-]+)\b/);
+    txId = match ? match[1].trim() : "";
+  }
+
+  if (!txId) {
+    alert("Could not detect the active Transaction ID in this modal.");
+    return;
+  }
+
+  exportDisputePack(txId);
+}
