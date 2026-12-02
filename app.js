@@ -1368,3 +1368,116 @@ renderAnalytics();
 syncHistoryFromBackend();
 setInterval(() => syncHistoryFromBackend(false), 10000);
 document.title = `FraudShield AI — ${ACTIVE_STORE_NAME} Control Center`;
+let shadowDebounceTimer = null;
+
+function badgeForDecision(dec) {
+  const d = (dec || "APPROVE").toUpperCase();
+  if (d === "DECLINE") {
+    return `<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30">DECLINE</span>`;
+  }
+  if (d === "REVIEW") {
+    return `<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">REVIEW</span>`;
+  }
+  return `<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">APPROVE</span>`;
+}
+
+function onShadowSliderChange() {
+  const revSlider = document.getElementById("shadowReviewSlider");
+  const decSlider = document.getElementById("shadowDeclineSlider");
+  if (!revSlider || !decSlider) return;
+
+  let revVal = parseInt(revSlider.value, 10);
+  let decVal = parseInt(decSlider.value, 10);
+
+  if (revVal >= decVal) {
+    revVal = Math.max(10, decVal - 5);
+    revSlider.value = revVal;
+  }
+
+  document.getElementById("shadowReviewVal").textContent = revVal;
+  document.getElementById("shadowDeclineVal").textContent = decVal;
+
+  clearTimeout(shadowDebounceTimer);
+  shadowDebounceTimer = setTimeout(runShadowSimulation, 220);
+}
+
+async function runShadowSimulation() {
+  const revSlider = document.getElementById("shadowReviewSlider");
+  const decSlider = document.getElementById("shadowDeclineSlider");
+  if (!revSlider || !decSlider) return;
+
+  const apiKey = localStorage.getItem("fs_api_key") || "fs_live_demo_key_2026";
+  const payload = {
+    review_threshold: parseInt(revSlider.value, 10),
+    decline_threshold: parseInt(decSlider.value, 10),
+  };
+
+  try {
+    const res = await fetch("/api/rules/shadow-simulate", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": apiKey,
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+
+    document.getElementById("simTotalOrders").textContent = data.total_evaluated;
+    document.getElementById("simFlippedCount").textContent = `${data.flipped_count} decisions changed`;
+
+    const delta = data.gmv_delta || 0;
+    const deltaEl = document.getElementById("simGmvDelta");
+    deltaEl.textContent = `${delta >= 0 ? "+" : "-"}₹${Math.abs(delta).toLocaleString("en-IN")}`;
+    deltaEl.className = `text-2xl font-bold mt-1 ${delta >= 0 ? "text-emerald-400" : "text-rose-400"}`;
+
+    document.getElementById("simApprovedGmv").textContent = `Shadow Approved: ₹${(data.shadow_approved_gmv || 0).toLocaleString("en-IN")}`;
+    document.getElementById("simApproveShift").textContent = `${data.live_counts.APPROVE || 0} → ${data.shadow_counts.APPROVE || 0}`;
+    document.getElementById("simDeclineShift").textContent = `${data.live_counts.DECLINE || 0} → ${data.shadow_counts.DECLINE || 0}`;
+
+    const tbody = document.getElementById("shadowDiffTableBody");
+    if (!data.flipped_orders || data.flipped_orders.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-500">No historical orders change decision under these cutoffs.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = data.flipped_orders
+      .map(
+        (o) => `
+        <tr class="hover:bg-slate-900/60">
+          <td class="px-4 py-3 font-mono text-xs text-indigo-300">${o.transaction_id}</td>
+          <td class="px-4 py-3">${o.full_name} <span class="text-xs text-slate-500">(${o.payment_method})</span></td>
+          <td class="px-4 py-3 font-medium">₹${Number(o.amount).toLocaleString("en-IN")}</td>
+          <td class="px-4 py-3 font-bold text-white">${o.risk_score}/100</td>
+          <td class="px-4 py-3">${badgeForDecision(o.live_decision)}</td>
+          <td class="px-4 py-3">${badgeForDecision(o.shadow_decision)}</td>
+        </tr>`
+      )
+      .join("");
+  } catch (err) {
+    console.error("Shadow simulation error:", err);
+  }
+}
+
+async function applyShadowToLive() {
+  const revVal = parseInt(document.getElementById("shadowReviewSlider").value, 10);
+  const decVal = parseInt(document.getElementById("shadowDeclineSlider").value, 10);
+  const liveRevInput = document.getElementById("reviewThresholdInput");
+  const liveDecInput = document.getElementById("declineThresholdInput");
+
+  if (liveRevInput) liveRevInput.value = revVal;
+  if (liveDecInput) liveDecInput.value = decVal;
+
+  if (typeof saveMerchantSettings === "function") {
+    await saveMerchantSettings();
+  } else {
+    alert(`Shadow thresholds (Review: ${revVal}, Decline: ${decVal}) copied to your live rule inputs—click Save Settings to publish.`);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  if (document.getElementById("shadowReviewSlider")) {
+    runShadowSimulation();
+  }
+});

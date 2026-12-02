@@ -797,6 +797,101 @@ def trigger_ml_retrain(x_admin_secret: Optional[str] = Header(default=None)):
         raise HTTPException(status_code=403, detail="Invalid Admin Master Secret.")
     return retrain_lightgbm_model()
 
+class ShadowSimulationRequest(BaseModel):
+    decline_threshold: int
+    review_threshold: int
+
+
+@app.post("/api/rules/shadow-simulate")
+def shadow_simulate_rules(
+    req: ShadowSimulationRequest,
+    x_api_key: Optional[str] = Header(default=None),
+):
+    """Replay historical merchant transactions under proposed thresholds without mutating production data."""
+    if req.review_threshold >= req.decline_threshold:
+        raise HTTPException(
+            status_code=400,
+            detail="Review threshold must be lower than Decline threshold.",
+        )
+
+    merchant_id = resolve_merchant(x_api_key)
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        SELECT transaction_id, full_name, amount, payment_method, risk_score, decision
+        FROM transactions
+        WHERE merchant_id = ?
+        ORDER BY id DESC
+        LIMIT 500
+        """,
+        (merchant_id,),
+    )
+    rows = cur.fetchall()
+    conn.close()
+
+    total = len(rows)
+    live_counts = {"APPROVE": 0, "REVIEW": 0, "DECLINE": 0}
+    shadow_counts = {"APPROVE": 0, "REVIEW": 0, "DECLINE": 0}
+    live_approved_gmv = 0.0
+    shadow_approved_gmv = 0.0
+    flipped_orders = []
+
+    for r in rows:
+        score = int(r["risk_score"] or 0)
+        amount = float(r["amount"] or 0.0)
+        old_dec = (r["decision"] or "APPROVE").upper()
+        if old_dec not in live_counts:
+            live_counts[old_dec] = 0
+        live_counts[old_dec] += 1
+        if old_dec == "APPROVE":
+            live_approved_gmv += amount
+
+        if score >= req.decline_threshold:
+            new_dec = "DECLINE"
+        elif score >= req.review_threshold:
+            new_dec = "REVIEW"
+        else:
+            new_dec = "APPROVE"
+
+        shadow_counts[new_dec] += 1
+        if new_dec == "APPROVE":
+            shadow_approved_gmv += amount
+
+        if old_dec != new_dec and len(flipped_orders) < 15:
+            flipped_orders.append(
+                {
+                    "transaction_id": r["transaction_id"],
+                    "full_name": r["full_name"] or "Customer",
+                    "amount": amount,
+                    "payment_method": r["payment_method"] or "Prepaid",
+                    "risk_score": score,
+                    "live_decision": old_dec,
+                    "shadow_decision": new_dec,
+                }
+            )
+
+    return {
+        "total_evaluated": total,
+        "live_counts": live_counts,
+        "shadow_counts": shadow_counts,
+        "live_approved_gmv": round(live_approved_gmv, 2),
+        "shadow_approved_gmv": round(shadow_approved_gmv, 2),
+        "gmv_delta": round(shadow_approved_gmv - live_approved_gmv, 2),
+        "flipped_count": sum(
+            1
+            for r in rows
+            if (r["decision"] or "APPROVE").upper()
+            != (
+                "DECLINE"
+                if int(r["risk_score"] or 0) >= req.decline_threshold
+                else "REVIEW"
+                if int(r["risk_score"] or 0) >= req.review_threshold
+                else "APPROVE"
+            )
+        ),
+        "flipped_orders": flipped_orders,
+    }
 
 @app.get("/beacon.js", include_in_schema=False)
 def serve_beacon_js():
