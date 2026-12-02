@@ -697,12 +697,17 @@ class ShopifyIntegrationRequest(BaseModel):
     shopify_access_token: str
 
 
+import urllib.parse
+import urllib.request
+import urllib.error
+
+
 @app.post("/api/integrations/shopify")
 def save_shopify_integration(
     req: ShopifyIntegrationRequest,
     x_api_key: Optional[str] = Header(default=None),
 ):
-    """Save a merchant's Shopify store domain and Admin API access token."""
+    """Save a merchant's Shopify store domain and Admin API access token or client_id:client_secret."""
     merchant_id = resolve_merchant(x_api_key)
     clean_domain = req.shop_domain.strip().lower().replace("https://", "").replace("http://", "").rstrip("/")
     if clean_domain and not clean_domain.endswith(".myshopify.com"):
@@ -719,7 +724,35 @@ def save_shopify_integration(
     return {"status": "connected", "shop_domain": clean_domain}
 
 
+def _get_shopify_bearer_token(shop_domain: str, raw_credential: str) -> str:
+    """Support both legacy shpat_ tokens and 2026 Dev Dashboard client_id:client_secret pairs."""
+    cred = (raw_credential or "").strip()
+    if ":" not in cred or cred.startswith("shpat_"):
+        return cred
+
+    client_id, client_secret = cred.split(":", 1)
+    token_url = f"https://{shop_domain}/admin/oauth/access_token"
+    body = urllib.parse.urlencode({
+        "grant_type": "client_credentials",
+        "client_id": client_id.strip(),
+        "client_secret": client_secret.strip(),
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        token_url,
+        data=body,
+        method="POST",
+        headers={
+            "Content-Type": "application/x-www-form-urlencoded",
+            "Accept": "application/json",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=8) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+        return data.get("access_token", "")
+
+
 def _shopify_api_call(shop_domain: str, access_token: str, path: str, method: str = "GET", payload: dict = None):
+    resolved_token = _get_shopify_bearer_token(shop_domain, access_token)
     url = f"https://{shop_domain}/admin/api/2025-10/{path.lstrip('/')}"
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
     req = urllib.request.Request(
@@ -727,7 +760,7 @@ def _shopify_api_call(shop_domain: str, access_token: str, path: str, method: st
         data=data,
         method=method,
         headers={
-            "X-Shopify-Access-Token": access_token,
+            "X-Shopify-Access-Token": resolved_token,
             "Content-Type": "application/json",
             "Accept": "application/json",
         },
