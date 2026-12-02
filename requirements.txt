@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+pydantic
+dnspython
+lightgbm
+scikit-learn
+numpy
+google-api-python-client
+google-auth
+google-auth-oauthlib

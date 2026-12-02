@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FraudShield AI — Control Center &amp; Real-Time Order Risk Intelligence</title>
+  <meta name="description" content="FraudShield AI Control Center: screen Shopify & WooCommerce orders in real time, detect COD/RTO fraud rings, audit bulk Excel/CSV exports, and generate chargeback dispute packs." />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen p-4 md:p-8 font-sans">
+  <div class="max-w-7xl mx-auto space-y-6">
+    <!-- Header -->
+    <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-800 pb-5">
+      <div>
+        <div class="flex flex-wrap items-center gap-3">
+          <!-- Permanent Platform Brand Logo -->
+          <a href="index.html" class="flex items-center gap-2.5 group">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-orange-500 flex items-center justify-center font-black text-slate-950 text-base shadow-md shadow-cyan-500/20">
+              FS
+            </div>
+            <div>
+              <div class="text-lg md:text-xl font-extrabold tracking-tight text-white leading-none">
+                FraudShield <span class="text-cyan-400">AI</span>
+              </div>
+              <div class="text-[10px] uppercase tracking-widest text-slate-400 mt-0.5">Risk &amp; Link Intelligence</div>
+            </div>
+          </a>
+
+          <span class="hidden sm:inline text-slate-700">|</span>
+
+          <!-- Interactive Workspace Switcher & Account Dropdown -->
+          <div class="relative inline-block" id="workspace-dropdown-wrapper">
+            <button type="button" onclick="toggleWorkspaceMenu(event)" id="active-store-badge" class="text-xs px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-semibold cursor-pointer flex items-center gap-1.5 transition">
+              <span>🏪 Default D2C Workspace • API Key</span>
+              <span class="text-[10px]">▾</span>
+            </button>
+
+            <div id="workspace-dropdown-menu" class="hidden absolute left-0 mt-2 w-72 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-50 p-2 space-y-1 text-xs">
+              <div class="px-3 py-2 border-b border-slate-800">
+                <div class="text-[10px] uppercase tracking-wider text-cyan-400 font-semibold">FraudShield AI • Active Store</div>
+                <div id="dropdown-store-title" class="font-bold text-white truncate mt-0.5">Default D2C Workspace</div>
+                <div id="dropdown-api-preview" class="font-mono text-[11px] text-slate-400 truncate mt-0.5">fs_live_demo_key_2026</div>
+              </div>
+              <button type="button" onclick="closeWorkspaceMenu(); openAuthModal('manage');" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 text-slate-200 flex items-center justify-between cursor-pointer">
+                <span>🔑 API Keys &amp; Shopify Webhook URL</span>
+                <span class="text-slate-500">→</span>
+              </button>
+              <button type="button" onclick="closeWorkspaceMenu(); openAuthModal('login');" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 text-slate-200 flex items-center justify-between cursor-pointer">
+                <span>🔄 Switch Store / Login</span>
+                <span class="text-slate-500">→</span>
+              </button>
+              <button type="button" onclick="closeWorkspaceMenu(); openAuthModal('signup');" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 text-cyan-300 flex items-center justify-between cursor-pointer">
+                <span>+ Onboard New Store</span>
+                <span class="text-cyan-500">+</span>
+              </button>
+              <div class="border-t border-slate-800 pt-1">
+                <button type="button" id="dropdown-logout-btn" onclick="closeWorkspaceMenu(); logoutMerchantWorkspace();" class="w-full text-left px-3 py-2 rounded-lg hover:bg-red-500/15 text-red-400 font-semibold flex items-center justify-between cursor-pointer">
+                  <span>🚪 Log Out Workspace</span>
+                  <span class="text-[10px] text-slate-500">Reset to Demo</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <a href="index.html" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition">
+            ← Storefront
+          </a>
+        </div>
+        <p class="text-xs text-slate-400 mt-2">COD/RTO risk, promo abuse, fraud ring link analysis, BIN/IP context, PAN/Aadhaar KYC &amp; bulk Excel auditing</p>
+      </div>
+
+      <div class="flex flex-wrap bg-slate-900 p-1 rounded-xl border border-slate-800 gap-1">
+        <button type="button" onclick="switchTab('simulator')" id="tab-simulator" class="px-3.5 py-2 rounded-lg text-sm font-semibold bg-cyan-500 text-slate-950 cursor-pointer">Simulator</button>
+        <button type="button" onclick="switchTab('bulk')" id="tab-bulk" class="px-3.5 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white cursor-pointer">Bulk Excel / CSV</button>
+        <button type="button" onclick="switchTab('analytics')" id="tab-analytics" class="px-3.5 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white cursor-pointer">Analytics (<span id="nav-count">0</span>)</button>
+        <button type="button" onclick="switchTab('settings')" id="tab-settings" class="px-3.5 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white cursor-pointer">Rules &amp; Whitelist</button>
+        <button type="button" onclick="switchTab('admin')" id="tab-admin" class="px-3.5 py-2 rounded-lg text-sm font-medium text-amber-400 hover:text-amber-300 cursor-pointer">🔐 Admin</button>
+      </div>
+    </header>
+
+    <!-- TAB 1: SIMULATOR -->
+    <div id="view-simulator" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <form id="tx-form" onsubmit="handleFormSubmit(event)" class="lg:col-span-6 bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
+          <h2 class="text-lg font-semibold text-white">Transaction Simulator</h2>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="applyPreset('legit')" class="text-xs px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 cursor-pointer">Legitimate</button>
+            <button type="button" onclick="applyPreset('fraud_ring')" class="text-xs px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-400 border border-purple-500/30 cursor-pointer">Fraud Ring</button>
+            <button type="button" onclick="applyPreset('ato')" class="text-xs px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/30 cursor-pointer">ATO / BIN Mismatch</button>
+            <button type="button" onclick="applyPreset('doc_forgery')" class="text-xs px-2.5 py-1 rounded-lg bg-red-500/10 text-red-400 border border-red-500/30 cursor-pointer">KYC Forgery</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Transaction ID</label>
+            <input id="transaction_id" type="text" value="TXN-97655" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Amount</label>
+            <input id="amount" type="number" step="0.01" value="499.00" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Order Hour (0–23)</label>
+            <input id="order_hour" type="number" min="0" max="23" value="14" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Payment Mode</label>
+            <select id="payment_method" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+              <option value="Prepaid" selected>Prepaid / Card</option>
+              <option value="COD">Cash on Delivery (COD)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Promo / Discount Code</label>
+            <input id="discount_code" type="text" placeholder="e.g. WELCOME20" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white uppercase" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Item Quantity</label>
+            <input id="quantity" type="number" min="1" value="1" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Full Name</label>
+            <input id="full_name" type="text" value="Arjun Mehta" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Email</label>
+            <input id="email" type="text" value="arjun.mehta94@outook.com" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Phone Number</label>
+            <input id="phone_number" type="text" value="+912222223344" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Card BIN (First 6)</label>
+            <input id="card_bin" type="text" maxlength="6" value="411111" placeholder="e.g. 411111" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Card Last 4</label>
+            <input id="card_last4" type="text" maxlength="4" value="4821" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">IP Location / Country</label>
+            <input id="ip_country" type="text" value="India" placeholder="e.g. India, USA, Nigeria" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">PAN or Aadhaar ID (Optional)</label>
+            <input id="kyc_id_number" type="text" placeholder="e.g. ABCDE1234F or 12-digit" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white uppercase font-mono" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Billing Address</label>
+          <input id="billing_address" type="text" value="42 MG Road, Sector 14, Gurugram, Haryana 122001" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Shipping Address</label>
+          <input id="shipping_address" type="text" value="42 MG Road, Sector 14, Gurugram, Haryana 122001" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+        </div>
+
+        <div class="p-3 bg-slate-950 border border-dashed border-slate-700 rounded-xl space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-medium text-slate-300">Optional KYC Document Scan (PNG/JPG OCR)</span>
+            <input type="file" id="doc_file" accept=".png,.jpg,.jpeg" onchange="handleDocOCR(event)" class="text-xs text-slate-400" />
+          </div>
+          <div id="ocr-status" class="hidden text-xs text-cyan-400"></div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <input id="doc_name" type="text" placeholder="Extracted/Manual Doc Name" class="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+            <input id="doc_address" type="text" placeholder="Extracted/Manual Doc Address" class="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+          </div>
+          <textarea id="doc_raw_text" rows="2" class="hidden w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300"></textarea>
+        </div>
+
+        <button type="submit" class="w-full py-3 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl cursor-pointer transition">Analyze Transaction Risk</button>
+      </form>
+
+      <div id="result-panel" class="lg:col-span-6 bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col justify-center items-center text-center">
+        <p class="text-slate-400 text-sm">Click <strong class="text-cyan-400">Analyze Transaction Risk</strong> or test the <strong>Fraud Ring</strong> / <strong>ATO</strong> presets.</p>
+      </div>
+    </div>
+
+    <!-- TAB 2: BULK EXCEL / CSV -->
+    <div id="view-bulk" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+        <div>
+          <h2 class="text-lg font-bold text-white">E-Commerce Bulk Excel / CSV Auditor (Shopify, WooCommerce &amp; Custom)</h2>
+          <p class="text-xs text-slate-400">Upload native Shopify order exports or custom .xlsx/.csv sheets to detect COD/RTO risk, promo abuse, fraud rings, and card testing—saved directly to SQLite.</p>
+        </div>
+        <button type="button" onclick="downloadTemplate()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-cyan-400 text-xs font-semibold rounded-xl border border-slate-700 cursor-pointer">Download Sample Excel Template (.xlsx)</button>
+      </div>
+
+      <div class="border-2 border-dashed border-slate-700 rounded-2xl p-8 text-center">
+        <input type="file" id="bulk-file-input" accept=".xlsx,.xls,.csv" onchange="handleBulkSpreadsheetUpload(this.files[0]); this.value='';" class="text-sm text-slate-300 cursor-pointer" />
+      </div>
+
+      <div id="bulk-results-area" class="hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-4 bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <div id="bulk-stats" class="flex flex-wrap gap-6 text-sm"></div>
+          <button type="button" onclick="exportAuditedExcel()" class="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold rounded-lg cursor-pointer">Export Warehouse Dispatch Report (.xlsx)</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400">
+                <th class="py-2 px-3">ID (Click to Inspect)</th><th class="py-2 px-3">Name</th><th class="py-2 px-3">Email</th>
+                <th class="py-2 px-3">Score</th><th class="py-2 px-3">Decision</th><th class="py-2 px-3">Classification</th><th class="py-2 px-3">Primary Reason</th>
+              </tr>
+            </thead>
+            <tbody id="bulk-table-body" class="divide-y divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: ANALYTICS -->
+    <div id="view-analytics" class="hidden space-y-6">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl"><div class="text-xs text-slate-400">Total Scanned</div><div id="kpi-total" class="text-3xl font-black text-white mt-1">0</div></div>
+        <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl"><div class="text-xs text-slate-400">Decline Rate</div><div id="kpi-rate" class="text-3xl font-black text-red-400 mt-1">0%</div></div>
+        <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl"><div class="text-xs text-slate-400">Revenue Protected</div><div id="kpi-revenue" class="text-3xl font-black text-emerald-400 mt-1">$0.00</div></div>
+        <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl"><div class="text-xs text-slate-400">Top Threat Vector</div><div id="kpi-threat" class="text-lg font-bold text-cyan-400 mt-2">None Detected</div></div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white">Detected Fraud Typology Breakdown (Click Bar to Filter)</h3>
+          <button type="button" id="clear-filter-btn" onclick="setLogFilter('ALL')" class="hidden text-xs text-cyan-400 cursor-pointer">Clear Filter</button>
+        </div>
+        <div id="breakdown-bars" class="space-y-3 text-xs text-slate-400">No fraud typologies flagged yet.</div>
+      </div>
+    </div>
+
+    <!-- TAB 4: RULES & WHITELIST SETTINGS -->
+    <div id="view-settings" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
+      <div class="border-b border-slate-800 pb-4">
+        <h2 class="text-lg font-bold text-white">Risk Thresholds &amp; VIP Whitelist</h2>
+        <p class="text-xs text-slate-400">Customize scoring thresholds and exempt trusted VIP emails or corporate domains from automated flags.</p>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="space-y-3 bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <h3 class="text-sm font-semibold text-white">Scoring Thresholds</h3>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">DECLINE Threshold (Score ≥)</label>
+            <input id="cfg-decline" type="number" min="20" max="100" value="65" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">REVIEW Threshold (Score ≥)</label>
+            <input id="cfg-review" type="number" min="10" max="90" value="35" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+          </div>
+          <button type="button" onclick="saveSettings()" class="px-4 py-2 bg-cyan-500 text-slate-950 font-bold text-xs rounded-lg cursor-pointer">Save Thresholds</button>
+        </div>
+        <div class="space-y-3 bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <h3 class="text-sm font-semibold text-white">Trusted VIP Whitelist (Comma-Separated Emails/Domains)</h3>
+          <textarea id="cfg-whitelist" rows="4" placeholder="e.g. vip@enterprise.com, partnerbank.in" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-xs text-white"></textarea>
+          <button type="button" onclick="saveSettings()" class="px-4 py-2 bg-cyan-500 text-slate-950 font-bold text-xs rounded-lg cursor-pointer">Update Whitelist</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: FOUNDER ADMIN DASHBOARD -->
+    <div id="view-admin" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+        <div>
+          <span class="text-xs font-semibold text-amber-400 uppercase tracking-wider">Founder Control Center</span>
+          <h2 class="text-lg font-bold text-white">Registered Stores &amp; Free 50-Order Audit Leads</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="admin-secret-input" type="password" placeholder="Enter Admin Secret"
+            class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-amber-400 outline-none" />
+          <button type="button" onclick="loadAdminOverview()"
+            class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg cursor-pointer">
+            Unlock &amp; Refresh
+          </button>
+        </div>
+      </div>
+
+      <div id="admin-locked-notice" class="p-6 rounded-xl bg-slate-950 border border-slate-800 text-center text-xs text-slate-400">
+        Enter your founder admin secret (<code class="text-amber-300">fraudshield_admin_2026</code>) and click <strong class="text-white">Unlock &amp; Refresh</strong> to inspect live SQLite stores and leads.
+      </div>
+
+      <div id="admin-content-area" class="hidden space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-slate-950 border border-slate-800 p-4 rounded-xl">
+            <div class="text-xs text-slate-400">Registered Stores</div>
+            <div id="admin-kpi-stores" class="text-2xl font-black text-white mt-1">0</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 p-4 rounded-xl">
+            <div class="text-xs text-slate-400">Audit Leads Captured</div>
+            <div id="admin-kpi-leads" class="text-2xl font-black text-cyan-400 mt-1">0</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 p-4 rounded-xl">
+            <div class="text-xs text-slate-400">Platform Orders Scanned</div>
+            <div id="admin-kpi-orders" class="text-2xl font-black text-emerald-400 mt-1">0</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 p-4 rounded-xl">
+            <div class="text-xs text-slate-400">Total Fraud Blocked</div>
+            <div id="admin-kpi-blocked" class="text-2xl font-black text-amber-400 mt-1">$0.00</div>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <h3 class="text-sm font-bold text-white">Registered Merchant Workspaces</h3>
+          <div class="overflow-x-auto bg-slate-950 border border-slate-800 rounded-xl">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="border-b border-slate-800 text-slate-400">
+                  <th class="py-2.5 px-3">ID</th>
+                  <th class="py-2.5 px-3">Store Name</th>
+                  <th class="py-2.5 px-3">Merchant Email</th>
+                  <th class="py-2.5 px-3">Plan Tier</th>
+                  <th class="py-2.5 px-3">API Key</th>
+                  <th class="py-2.5 px-3">Orders Audited</th>
+                  <th class="py-2.5 px-3">Action</th>
+                </tr>
+              </thead>
+              <tbody id="admin-merchants-body" class="divide-y divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <h3 class="text-sm font-bold text-white">Free 50-Order Audit Leads (From Storefront Page)</h3>
+          <div class="overflow-x-auto bg-slate-950 border border-slate-800 rounded-xl">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="border-b border-slate-800 text-slate-400">
+                  <th class="py-2.5 px-3">ID</th>
+                  <th class="py-2.5 px-3">Store URL</th>
+                  <th class="py-2.5 px-3">Platform</th>
+                  <th class="py-2.5 px-3">Founder Contact</th>
+                  <th class="py-2.5 px-3">Monthly Volume</th>
+                  <th class="py-2.5 px-3">Submitted (UTC)</th>
+                </tr>
+              </thead>
+              <tbody id="admin-leads-body" class="divide-y divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RECENT LOGS WITH SEARCH -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div class="flex items-center gap-3">
+          <h3 id="log-header" class="text-sm font-bold text-white">Recent Analyzed Transactions</h3>
+          <span class="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Live Sync
+          </span>
+        </div>
+        <div class="flex items-center gap-3">
+          <button type="button" onclick="syncHistoryFromBackend(true)" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700 cursor-pointer">
+            ↻ Refresh Feed
+          </button>
+          <input id="search-box" type="text" oninput="renderHistory()" placeholder="Search ID, name, email, phone..." class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white w-56" />
+          <button type="button" onclick="clearHistory()" class="text-xs text-slate-400 hover:text-red-400 cursor-pointer">Clear Logs</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead>
+            <tr class="border-b border-slate-800 text-slate-400">
+              <th class="py-2 px-3">ID (Click to Inspect)</th><th class="py-2 px-3">Name</th><th class="py-2 px-3">Email</th><th class="py-2 px-3">Phone</th>
+              <th class="py-2 px-3">Amount</th><th class="py-2 px-3">Score</th><th class="py-2 px-3">Decision</th><th class="py-2 px-3">Classification</th>
+            </tr>
+          </thead>
+          <tbody id="history-body" class="divide-y divide-slate-800"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TRANSACTION INVESTIGATION & ANALYST OVERRIDE MODAL -->
+  <div id="tx-modal" onclick="if(event.target === this) closeTxModal()" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <span id="modal-tx-id" class="text-xs font-mono text-cyan-400"></span>
+          <h3 id="modal-tx-title" class="text-xl font-bold text-white mt-0.5">Transaction Investigation Report</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="copyCurrentModalDisputeReport()" class="px-3 py-1.5 bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 rounded-lg text-xs font-semibold cursor-pointer">📋 Copy Dispute / SAR Pack</button>
+          <button type="button" onclick="closeTxModal()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold cursor-pointer">Close ✕</button>
+        </div>
+      </div>
+      <div id="modal-body" class="space-y-4 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- MERCHANT SIGNUP / LOGIN & API KEY GENERATOR MODAL -->
+  <div id="auth-modal" onclick="if(event.target === this) closeAuthModal()" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+        <div>
+          <span class="text-xs font-semibold text-cyan-400 uppercase tracking-wider">FraudShield AI • Multi-Tenant Onboarding</span>
+          <h3 class="text-xl font-bold text-white mt-0.5">Store Account &amp; API Key Manager</h3>
+        </div>
+        <button type="button" onclick="closeAuthModal()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold cursor-pointer">✕</button>
+      </div>
+
+      <!-- Active Connected Store Credentials Card -->
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <span class="text-slate-400">Active Workspace: </span>
+            <strong id="modal-store-name" class="text-emerald-400">Default D2C Workspace</strong>
+          </div>
+          <button type="button" id="modal-logout-btn" onclick="logoutMerchantWorkspace()" class="px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-400 font-semibold text-[11px] cursor-pointer">
+            🚪 Log Out
+          </button>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Merchant API Key (Send as <code>x-api-key</code> header)</label>
+          <div class="flex gap-2">
+            <input id="modal-api-key" type="text" readonly value="fs_live_demo_key_2026" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 font-mono text-cyan-300" />
+            <button type="button" onclick="copyTextValue('modal-api-key')" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-semibold cursor-pointer">Copy</button>
+          </div>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Shopify Webhook URL (Includes Active Store API Key)</label>
+          <div class="flex gap-2 mb-2">
+            <input id="modal-webhook-url" type="text" readonly value="http://127.0.0.1:8000/api/webhook/shopify?api_key=fs_live_demo_key_2026" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 font-mono text-slate-300" />
+            <button type="button" onclick="copyTextValue('modal-webhook-url')" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-semibold cursor-pointer">Copy</button>
+          </div>
+          <label class="block text-slate-400 mb-1">Webhook HMAC Signing Secret</label>
+          <div class="flex gap-2">
+            <input id="modal-webhook-secret" type="text" readonly value="whsec_demo_secret_2026" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 font-mono text-amber-300" />
+            <button type="button" onclick="rotateMerchantApiKey()" class="shrink-0 px-3 py-2 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 rounded-lg font-semibold cursor-pointer">↻ Regenerate Keys</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Switch Tabs: Create New Store vs Login Existing Store -->
+      <div class="flex bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
+        <button type="button" id="auth-tab-signup" onclick="switchAuthTab('signup')" class="w-1/2 py-2 rounded-lg font-bold bg-cyan-500 text-slate-950 cursor-pointer">+ Onboard New Store</button>
+        <button type="button" id="auth-tab-login" onclick="switchAuthTab('login')" class="w-1/2 py-2 rounded-lg font-medium text-slate-400 hover:text-white cursor-pointer">Login Existing Store</button>
+      </div>
+
+      <div id="auth-feedback" class="hidden text-xs p-3 rounded-xl"></div>
+
+      <!-- Signup Form -->
+      <form id="merchant-signup-form" onsubmit="handleMerchantSignup(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Store / Brand Name *</label>
+          <input id="signup-store-name" type="text" required placeholder="e.g. UrbanThread India" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-white" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Merchant Email *</label>
+          <input id="signup-email" type="email" required placeholder="founder@urbanthread.in" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-white" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Password (min 6 characters) *</label>
+          <input id="signup-password" type="password" required minlength="6" placeholder="••••••••" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-white" />
+        </div>
+        <button type="submit" class="w-full py-3 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl cursor-pointer">
+          Create Isolated Store &amp; Generate API Key →
+        </button>
+      </form>
+
+      <!-- Login Form -->
+      <form id="merchant-login-form" onsubmit="handleMerchantLogin(event)" class="hidden space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Merchant Email *</label>
+          <input id="login-email" type="email" required placeholder="founder@urbanthread.in" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-white" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Password *</label>
+          <input id="login-password" type="password" required placeholder="••••••••" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-white" />
+          <div class="text-right mt-1.5">
+            <button type="button" onclick="toggleForgotPassword(true)" class="text-xs text-cyan-400 hover:text-cyan-300 underline cursor-pointer">
+              Forgot Password?
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl cursor-pointer">
+          Switch to Store Workspace →
+        </button>
+
+        <!-- Forgot / Reset Password Panel -->
+        <div id="forgotPasswordPanel" class="hidden mt-3 p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-cyan-400 uppercase tracking-wider">Reset Workspace Password</span>
+            <button type="button" onclick="toggleForgotPassword(false)" class="text-xs text-slate-400 hover:text-white cursor-pointer">Cancel</button>
+          </div>
+
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Registered Store Email</label>
+            <div class="flex gap-2">
+              <input id="resetEmailInput" type="email" placeholder="merchant@store.com"
+                class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:border-cyan-400 outline-none" />
+              <button type="button" id="sendOtpBtn" onclick="requestPasswordResetOtp()"
+                class="px-3 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs whitespace-nowrap cursor-pointer">
+                Send Code
+              </button>
+            </div>
+          </div>
+
+          <div id="otpVerifyFields" class="hidden space-y-3 pt-2 border-t border-slate-800">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">6-Digit Email Code</label>
+              <input id="resetOtpInput" type="text" maxlength="6" placeholder="123456"
+                class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono tracking-widest text-white focus:border-cyan-400 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">New Password (min 6 chars)</label>
+              <input id="resetNewPasswordInput" type="password" placeholder="••••••••"
+                class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:border-cyan-400 outline-none" />
+            </div>
+            <button type="button" onclick="submitPasswordReset()"
+              class="w-full py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm cursor-pointer">
+              Verify Code &amp; Update Password
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="app.js?v=5"></script>
+</body>
+</html>

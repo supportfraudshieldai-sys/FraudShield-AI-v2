@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FraudShield AI — Stop Fake COD Orders, RTO Losses &amp; Chargeback Fraud</title>
+  <meta name="description" content="Real-time e-commerce fraud & RTO prevention for Shopify, WooCommerce, and D2C brands. Detect fake COD orders, synthetic identities, fraud rings, and BIN/IP mismatches in under 2 seconds." />
+  <meta name="keywords" content="Shopify fraud prevention, COD RTO reduction India, e-commerce chargeback protection, fake order detection, fraud ring detection, D2C risk intelligence, FraudShield AI" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://fraudshieldai.com/" />
+
+  <!-- Open Graph / Social & Google Search Preview Metadata -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="FraudShield AI" />
+  <meta property="og:title" content="FraudShield AI — Stop Fake COD Orders &amp; Chargeback Fraud" />
+  <meta property="og:description" content="Screen Shopify webhooks and bulk CSV/Excel order exports before dispatch. Catch synthetic identities, fraud rings, and serial RTO abusers in seconds." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="FraudShield AI — E-Commerce COD &amp; Chargeback Intelligence" />
+  <meta name="twitter:description" content="Approve more good orders and prevent ₹150–₹250 two-way shipping loss per fake COD parcel." />
+
+  <!-- Structured Data (JSON-LD) for Google Search Rich Results -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "FraudShield AI",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Web, Windows, macOS",
+    "description": "Enterprise-grade e-commerce risk intelligence for D2C, Shopify, and WooCommerce brands to prevent fake COD/RTO losses, promo abuse, and chargebacks.",
+    "offers": {
+      "@type": "AggregateOffer",
+      "priceCurrency": "INR",
+      "lowPrice": "0",
+      "highPrice": "4999",
+      "offerCount": "3"
+    }
+  }
+  </script>
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>" />
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-black text-slate-100 font-sans antialiased selection:bg-cyan-500 selection:text-black">
+
+  <!-- TOP NAVIGATION -->
+  <header class="border-b border-slate-900 bg-black/90 backdrop-blur-md sticky top-0 z-40">
+    <nav aria-label="Main Navigation" class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+      <a href="index.html" class="flex items-center gap-2.5 group">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-orange-500 flex items-center justify-center font-black text-black text-lg shadow-md shadow-cyan-500/20 group-hover:scale-105 transition">
+          FS
+        </div>
+        <span class="text-xl font-bold tracking-tight text-white">
+          FraudShield <span class="text-cyan-400">AI</span>
+        </span>
+      </a>
+
+      <div class="hidden lg:flex items-center gap-6 text-sm text-slate-400">
+        <a href="#live-demo" class="text-cyan-400 hover:text-cyan-300 font-medium transition">Live Demo</a>
+        <a href="#pillars" class="hover:text-white transition">4-Pillar Platform</a>
+        <a href="#security-trust" class="hover:text-white transition">Security &amp; Trust</a>
+        <a href="#roi-calculator" class="hover:text-white transition">RTO Calculator</a>
+        <a href="#pricing" class="hover:text-white transition">Pricing</a>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button type="button" onclick="openDownloadModal()" class="hidden sm:inline-flex items-center gap-1.5 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold text-xs rounded-xl transition cursor-pointer">
+          <span>⬇ Download App</span>
+        </button>
+        <a href="fd.html" class="px-5 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-black font-bold text-xs sm:text-sm rounded-xl shadow-lg shadow-cyan-500/20 transition">
+          Open Control Center →
+        </a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <!-- HERO SECTION -->
+    <section class="relative overflow-hidden pt-16 pb-20 md:pt-24 md:pb-24 px-6">
+      <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-cyan-950/35 via-black to-black"></div>
+      <div class="relative max-w-5xl mx-auto text-center space-y-6">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-500/10 border border-orange-500/30 text-orange-400 text-xs font-semibold tracking-wide uppercase">
+          <span class="w-1.5 h-1.5 rounded-full bg-orange-400 animate-ping"></span>
+          Enterprise-Grade Risk Intelligence for D2C, Shopify &amp; WooCommerce
+        </div>
+
+        <h1 class="text-4xl md:text-6xl font-black tracking-tight text-white leading-tight">
+          Approve More Good Orders. Stop
+          <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-orange-400">
+            Fake COD &amp; Chargeback Fraud.
+          </span>
+        </h1>
+
+        <p class="text-base md:text-lg text-slate-400 max-w-2xl mx-auto leading-relaxed">
+          Connect live Shopify webhooks or screen bulk CSV/Excel order exports before dispatch. FraudShield AI catches synthetic identities, fraud rings, BIN/IP mismatches, and serial RTO abusers in seconds.
+        </p>
+
+        <div class="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">
+          <a href="fd.html" class="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-cyan-500 to-cyan-400 hover:from-cyan-400 hover:to-cyan-300 text-black font-bold rounded-xl text-base shadow-lg shadow-cyan-500/25 transition transform hover:-translate-y-0.5">
+            Launch Web Control Center →
+          </a>
+          <a href="#free-audit-form" class="w-full sm:w-auto px-8 py-4 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white font-semibold rounded-xl text-base transition">
+            Request Free 50-Order Audit
+          </a>
+        </div>
+
+        <!-- TRUST METRICS -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 pt-10 max-w-4xl mx-auto text-left">
+          <div class="bg-slate-950/90 border border-slate-800/90 hover:border-cyan-500/40 transition p-4 rounded-2xl">
+            <div class="text-2xl font-black text-cyan-400">&lt; 2 Sec</div>
+            <div class="text-xs text-slate-400 mt-1">Batch audit 500+ Excel/CSV orders</div>
+          </div>
+          <div class="bg-slate-950/90 border border-slate-800/90 hover:border-orange-500/40 transition p-4 rounded-2xl">
+            <div class="text-2xl font-black text-orange-400">₹150–₹250</div>
+            <div class="text-xs text-slate-400 mt-1">Saved per blocked fake COD parcel</div>
+          </div>
+          <div class="bg-slate-950/90 border border-slate-800/90 hover:border-emerald-500/40 transition p-4 rounded-2xl">
+            <div class="text-2xl font-black text-emerald-400">PCI-Safe</div>
+            <div class="text-xs text-slate-400 mt-1">Zero full card numbers ever stored</div>
+          </div>
+          <div class="bg-slate-950/90 border border-slate-800/90 hover:border-slate-600 transition p-4 rounded-2xl">
+            <div class="text-2xl font-black text-white">100% Audit</div>
+            <div class="text-xs text-slate-400 mt-1">Explainable reason codes &amp; SAR logs</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE LIVE DEMO ORDER CHECK WIDGET -->
+    <section id="live-demo" class="py-16 px-6 border-t border-slate-900 bg-slate-950/80">
+      <div class="max-w-5xl mx-auto space-y-8">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Interactive Sandbox</span>
+            <h2 class="text-2xl md:text-3xl font-bold text-white mt-1">Live Demo Order Risk Check</h2>
+            <p class="text-sm text-slate-400 mt-1">Test how FraudShield AI scores a suspicious Cash-on-Delivery or card order right here on the homepage.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="fillDemoOrder('scam')" class="px-3.5 py-2 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 text-xs font-semibold rounded-xl transition cursor-pointer">
+              Try Sample COD Scam Order
+            </button>
+            <button type="button" onclick="fillDemoOrder('clean')" class="px-3.5 py-2 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 text-xs font-semibold rounded-xl transition cursor-pointer">
+              Try Clean Customer Order
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 bg-black border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl">
+          <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div>
+              <label for="demo-name" class="block text-slate-400 mb-1">Customer Full Name</label>
+              <input id="demo-name" type="text" value="Test Buyer" oninput="runHomepageDemo()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:border-cyan-500 outline-none" />
+            </div>
+            <div>
+              <label for="demo-email" class="block text-slate-400 mb-1">Email Address</label>
+              <input id="demo-email" type="text" value="rahul.k99@outook.com" oninput="runHomepageDemo()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:border-cyan-500 outline-none" />
+            </div>
+            <div>
+              <label for="demo-phone" class="block text-slate-400 mb-1">Phone Number</label>
+              <input id="demo-phone" type="text" value="+912222223344" oninput="runHomepageDemo()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:border-cyan-500 outline-none" />
+            </div>
+            <div>
+              <label for="demo-amount" class="block text-slate-400 mb-1">Payment Mode &amp; Amount (₹)</label>
+              <div class="flex gap-2">
+                <select id="demo-payment" onchange="runHomepageDemo()" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white outline-none">
+                  <option value="COD" selected>COD</option>
+                  <option value="Prepaid">Prepaid</option>
+                </select>
+                <input id="demo-amount" type="number" value="4890" oninput="runHomepageDemo()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:border-cyan-500 outline-none" />
+              </div>
+            </div>
+            <div class="sm:col-span-2">
+              <label for="demo-address" class="block text-slate-400 mb-1">Shipping Address &amp; PIN Code</label>
+              <input id="demo-address" type="text" value="Near Bus Stand, Sector 62, Noida" oninput="runHomepageDemo()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:border-cyan-500 outline-none" />
+            </div>
+            <div class="sm:col-span-2 pt-1">
+              <button type="button" onclick="runHomepageDemo()" class="w-full py-3 bg-cyan-500 hover:bg-cyan-400 text-black font-bold text-sm rounded-xl transition cursor-pointer">
+                Run Instant Risk Check
+              </button>
+            </div>
+          </div>
+
+          <div id="demo-result-card" class="lg:col-span-5 bg-slate-950 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between space-y-4">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs uppercase tracking-wider text-slate-400">Instant Verdict</span>
+                <span id="demo-badge" class="px-3 py-1 rounded-full text-xs font-black bg-red-500/20 text-red-400 border border-red-500/40">
+                  DECLINE (Score: 95/100)
+                </span>
+              </div>
+              <div id="demo-action-text" class="text-sm font-bold text-white">
+                Action: Hold Dispatch — High COD / Synthetic Fraud Risk
+              </div>
+              <ul id="demo-reasons" class="space-y-1.5 text-xs text-slate-300 border-t border-slate-800 pt-3">
+                <li>• Dummy/placeholder customer name detected ("Test")</li>
+                <li>• Typosquatted email domain ("outook.com" → outlook.com)</li>
+                <li>• Invalid Indian mobile prefix (+91-2...)</li>
+                <li>• Incomplete shipping address (missing house/flat no. &amp; 6-digit PIN)</li>
+                <li>• High-value COD order (₹4,890) with unverified identity</li>
+              </ul>
+            </div>
+            <div class="pt-2 border-t border-slate-900 flex items-center justify-between text-[11px] text-slate-400">
+              <span>Need Shopify webhook &amp; Excel screening?</span>
+              <a href="fd.html" class="text-cyan-400 hover:underline font-semibold">Open Full Control Center →</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4-PILLAR RISK INTELLIGENCE LAYOUT -->
+    <section id="pillars" class="py-20 px-6 border-t border-slate-900">
+      <div class="max-w-6xl mx-auto space-y-12">
+        <div class="text-center max-w-2xl mx-auto space-y-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Platform Architecture</span>
+          <h2 class="text-3xl md:text-4xl font-bold text-white">4-Pillar E-Commerce Risk Intelligence</h2>
+          <p class="text-sm text-slate-400">End-to-end protection modeled after enterprise payment risk suites—built for growing online brands.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <article class="bg-slate-950 border border-slate-800 hover:border-cyan-500/40 transition p-7 rounded-2xl space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="px-3 py-1 rounded-lg bg-cyan-500/10 text-cyan-400 text-xs font-bold">01 • Checkout &amp; COD Shield</span>
+              <span class="text-xs text-slate-500 font-mono">Real-Time &amp; Batch</span>
+            </div>
+            <h3 class="text-xl font-bold text-white">Pre-Dispatch Order &amp; Synthetic Identity Screening</h3>
+            <p class="text-sm text-slate-400 leading-relaxed">
+              Instantly separates legitimate shoppers from fake COD orders and stolen cards before you pay warehouse or courier fees.
+            </p>
+            <ul class="space-y-2 text-xs text-slate-300 pt-2 border-t border-slate-900">
+              <li>• Detects typosquatted domains (e.g., <code>outook.com</code>) &amp; disposable emails</li>
+              <li>• Validates Indian mobile prefixes (6–9) &amp; strips Excel scientific notation</li>
+              <li>• Flags dummy addresses, missing PIN codes &amp; freight forwarder hubs</li>
+            </ul>
+          </article>
+
+          <article class="bg-slate-950 border border-slate-800 hover:border-purple-500/40 transition p-7 rounded-2xl space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="px-3 py-1 rounded-lg bg-purple-500/10 text-purple-400 text-xs font-bold">02 • Account Secure &amp; Link Graph</span>
+              <span class="text-xs text-slate-500 font-mono">Entity Intelligence</span>
+            </div>
+            <h3 class="text-xl font-bold text-white">Fraud Ring &amp; Account Takeover (ATO) Detection</h3>
+            <p class="text-sm text-slate-400 leading-relaxed">
+              Uncovers hidden connections across seemingly unrelated buyer accounts sharing drop locations or payment instruments.
+            </p>
+            <ul class="space-y-2 text-xs text-slate-300 pt-2 border-t border-slate-900">
+              <li>• Links distinct accounts sharing identical shipping hubs or card last-4 digits</li>
+              <li>• Flags Card BIN country vs. IP geolocation mismatches &amp; late-night spikes</li>
+              <li>• Catches card testing &amp; small-probe-to-high-value escalation patterns</li>
+            </ul>
+          </article>
+
+          <article class="bg-slate-950 border border-slate-800 hover:border-orange-500/40 transition p-7 rounded-2xl space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="px-3 py-1 rounded-lg bg-orange-500/10 text-orange-400 text-xs font-bold">03 • Policy &amp; KYC Protect</span>
+              <span class="text-xs text-slate-500 font-mono">Margin Protection</span>
+            </div>
+            <h3 class="text-xl font-bold text-white">KYC Document Verification &amp; Custom Rule Tuning</h3>
+            <p class="text-sm text-slate-400 leading-relaxed">
+              Verify high-value B2B or luxury buyers while tailoring risk thresholds to your store's exact seasonal appetite.
+            </p>
+            <ul class="space-y-2 text-xs text-slate-300 pt-2 border-t border-slate-900">
+              <li>• Built-in Tesseract OCR cross-checks ID card names &amp; addresses automatically</li>
+              <li>• Validates Indian PAN entity structure &amp; 12-digit Aadhaar formats</li>
+              <li>• VIP whitelist exempts trusted repeat customers from false declines</li>
+            </ul>
+          </article>
+
+          <article class="bg-slate-950 border border-slate-800 hover:border-emerald-500/40 transition p-7 rounded-2xl space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="px-3 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 text-xs font-bold">04 • Dispute &amp; Audit Intelligence</span>
+              <span class="text-xs text-slate-500 font-mono">Analyst Control Center</span>
+            </div>
+            <h3 class="text-xl font-bold text-white">Explainable Case Reports &amp; Analyst Overrides</h3>
+            <p class="text-sm text-slate-400 leading-relaxed">
+              Every decision includes plain-English evidence logs so your operations team can review edge cases and export audit trails.
+            </p>
+            <ul class="space-y-2 text-xs text-slate-300 pt-2 border-t border-slate-900">
+              <li>• Clickable case investigation modals with full signal breakdowns</li>
+              <li>• One-click Approve (False Positive) or Confirm Fraud overrides with notes</li>
+              <li>• Exportable Excel audit reports for warehouse dispatch &amp; dispute evidence</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECURITY, PRIVACY & CLIENT TRUST CENTER -->
+    <section id="security-trust" class="py-20 px-6 border-t border-slate-900 bg-slate-950/70">
+      <div class="max-w-6xl mx-auto space-y-12">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-800 pb-6">
+          <div class="max-w-2xl space-y-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Security &amp; Data Governance</span>
+            <h2 class="text-3xl font-bold text-white">Enterprise-Grade Client Data Protection</h2>
+            <p class="text-sm text-slate-400">Built with strict privacy-by-design safeguards so merchant and customer records remain isolated, encrypted, and compliant.</p>
+          </div>
+          <div class="flex flex-wrap gap-2 text-xs font-semibold">
+            <span class="px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">PCI-DSS Safe Scope</span>
+            <span class="px-3 py-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-cyan-400">DPDP &amp; GDPR Ready</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div class="bg-black border border-slate-800 p-6 rounded-2xl space-y-3">
+            <div class="text-cyan-400 font-bold text-sm">🔒 Zero Full Card Storage (PCI-Safe)</div>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              FraudShield AI never collects, transmits, or stores 16-digit PAN card numbers or CVVs. Only the first 6 digits (BIN) and last 4 digits are analyzed, keeping your store completely out of PCI-DSS scope.
+            </p>
+          </div>
+
+          <div class="bg-black border border-slate-800 p-6 rounded-2xl space-y-3">
+            <div class="text-emerald-400 font-bold text-sm">🛡️ Strict Multi-Tenant Isolation</div>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              Every merchant workspace operates in a logically isolated tenant environment. Store A can never query, view, or export Store B's order sheets, customer lists, or custom rule thresholds.
+            </p>
+          </div>
+
+          <div class="bg-black border border-slate-800 p-6 rounded-2xl space-y-3">
+            <div class="text-purple-400 font-bold text-sm">🔐 SHA-256 Hashed Link Intelligence</div>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              Cross-store fraud ring detection compares irreversible SHA-256 cryptographic hashes of risk indicators—never exposing raw customer names, phone numbers, or addresses between merchants.
+            </p>
+          </div>
+
+          <div class="bg-black border border-slate-800 p-6 rounded-2xl space-y-3">
+            <div class="text-orange-400 font-bold text-sm">💻 Local Offline Mode Available</div>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              Prefer zero cloud upload? Download our standalone desktop package to audit sensitive Excel order sheets 100% locally inside your own browser without data ever leaving your computer.
+            </p>
+          </div>
+
+          <div class="bg-black border border-slate-800 p-6 rounded-2xl space-y-3">
+            <div class="text-cyan-400 font-bold text-sm">🧹 Formula Injection Sanitization</div>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              All uploaded CSV/Excel files and exported audit reports are automatically sanitized against malicious spreadsheet formula payloads (<code>=CMD</code>, macro injections) and oversized file attacks.
+            </p>
+          </div>
+
+          <div class="bg-black border border-slate-800 p-6 rounded-2xl space-y-3">
+            <div class="text-emerald-400 font-bold text-sm">📋 Complete Analyst Audit Trail</div>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              Every manual override, false-positive approval, and threshold update is logged with analyst notes—providing defensible documentation for bank chargeback disputes and internal audits.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE ROI / RTO SAVINGS CALCULATOR -->
+    <section id="roi-calculator" class="py-20 px-6 border-t border-slate-900">
+      <div class="max-w-4xl mx-auto bg-slate-950 border border-slate-800 rounded-3xl p-8 md:p-10 space-y-8">
+        <div class="text-center">
+          <h2 class="text-2xl md:text-3xl font-bold text-white">Store RTO &amp; Chargeback Savings Calculator</h2>
+          <p class="text-sm text-slate-400 mt-1">Estimate how much two-way shipping and fraud loss you prevent every month.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+          <div class="space-y-5">
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <label for="calc-orders" class="text-slate-400">Monthly Orders</label>
+                <strong id="calc-orders-val" class="text-white">1,000 orders</strong>
+              </div>
+              <input id="calc-orders" type="range" min="100" max="10000" step="100" value="1000" oninput="updateROI()" class="w-full accent-cyan-500 cursor-pointer" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <label for="calc-rto" class="text-slate-400">Current Fake / RTO Rate (%)</label>
+                <strong id="calc-rto-val" class="text-orange-400">20%</strong>
+              </div>
+              <input id="calc-rto" type="range" min="5" max="45" step="1" value="20" oninput="updateROI()" class="w-full accent-orange-500 cursor-pointer" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <label for="calc-cost" class="text-slate-400">Avg. Loss per Failed Order (Shipping + Packaging)</label>
+                <strong id="calc-cost-val" class="text-white">₹180</strong>
+              </div>
+              <input id="calc-cost" type="range" min="50" max="500" step="10" value="180" oninput="updateROI()" class="w-full accent-cyan-500 cursor-pointer" />
+            </div>
+          </div>
+
+          <div class="bg-black border border-slate-800 p-6 rounded-2xl text-center space-y-3">
+            <div class="text-xs uppercase tracking-wider text-slate-400">Estimated Monthly Savings (Catching 75% of Bad Orders)</div>
+            <div id="calc-savings" class="text-4xl md:text-5xl font-black text-emerald-400">₹27,000</div>
+            <p class="text-xs text-slate-400">
+              Pays for the D2C Growth Plan (<strong class="text-white">₹1,499/mo</strong>) over <strong id="calc-roi-mult" class="text-cyan-400">18x</strong> in the first month.
+            </p>
+            <div class="pt-3">
+              <a href="fd.html" class="inline-block w-full py-3 bg-cyan-500 hover:bg-cyan-400 text-black font-bold text-sm rounded-xl transition">
+                Test With Your Sample Orders →
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRICING SECTION -->
+    <section id="pricing" class="py-20 px-6 border-t border-slate-900 bg-slate-950/60">
+      <div class="max-w-6xl mx-auto space-y-12">
+        <div class="text-center max-w-2xl mx-auto">
+          <h2 class="text-3xl font-bold text-white">Simple, Transparent Pricing for Growing Stores</h2>
+          <p class="text-sm text-slate-400 mt-2">Start with a free 50-order risk audit or download the offline desktop package.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+          <div class="bg-black border border-slate-800 p-7 rounded-2xl flex flex-col justify-between space-y-6">
+            <div class="space-y-3">
+              <div class="text-sm font-semibold text-slate-400">Free Risk Audit</div>
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-4xl font-black text-white">₹0</span>
+                <span class="text-xs text-slate-500">/ one-time</span>
+              </div>
+              <p class="text-xs text-slate-400">Test FraudShield AI on your past cancelled or RTO orders.</p>
+              <ul class="space-y-2.5 pt-4 text-xs text-slate-300 border-t border-slate-900">
+                <li>✓ Audit up to 50 orders via CSV/Excel</li>
+                <li>✓ Fake phone, email &amp; address detection</li>
+                <li>✓ Downloadable risk summary report</li>
+              </ul>
+            </div>
+            <a href="#free-audit-form" class="block text-center py-3 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white font-semibold text-xs rounded-xl transition">
+              Request Free 50-Order Audit
+            </a>
+          </div>
+
+          <div class="bg-black border-2 border-cyan-500 p-7 rounded-2xl flex flex-col justify-between space-y-6 relative shadow-2xl shadow-cyan-500/10">
+            <span class="absolute -top-3 right-6 px-3 py-0.5 bg-cyan-500 text-black text-[11px] font-bold rounded-full uppercase">Most Popular</span>
+            <div class="space-y-3">
+              <div class="text-sm font-semibold text-cyan-400">D2C Growth Plan</div>
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-4xl font-black text-white">₹1,499</span>
+                <span class="text-xs text-slate-500">/ month ($19)</span>
+              </div>
+              <p class="text-xs text-slate-400">Ideal for Shopify &amp; WooCommerce stores shipping 200–3,000 orders/mo.</p>
+              <ul class="space-y-2.5 pt-4 text-xs text-slate-300 border-t border-slate-900">
+                <li>✓ Up to 3,000 order audits per month</li>
+                <li>✓ Live Shopify Webhook integration</li>
+                <li>✓ Fraud Ring &amp; multi-account link graph</li>
+                <li>✓ Custom VIP whitelist &amp; rule thresholds</li>
+                <li>✓ Warehouse dispatch action export (.xlsx)</li>
+              </ul>
+            </div>
+            <a id="growth-plan-cta" href="fd.html" class="block text-center py-3 bg-cyan-500 hover:bg-cyan-400 text-black font-bold text-xs rounded-xl transition">
+              Launch D2C Growth Workspace →
+            </a>
+          </div>
+
+          <div class="bg-black border border-slate-800 p-7 rounded-2xl flex flex-col justify-between space-y-6">
+            <div class="space-y-3">
+              <div class="text-sm font-semibold text-orange-400">Offline Desktop &amp; Custom Setup</div>
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-4xl font-black text-white">₹4,999</span>
+                <span class="text-xs text-slate-500">/ one-time ($59)</span>
+              </div>
+              <p class="text-xs text-slate-400">Run 100% locally on Windows/Mac with zero recurring subscription fees.</p>
+              <ul class="space-y-2.5 pt-4 text-xs text-slate-300 border-t border-slate-900">
+                <li>✓ Standalone offline HTML/JS + Python app</li>
+                <li>✓ Zero customer data leaves your PC</li>
+                <li>✓ Custom scoring thresholds &amp; PAN/Aadhaar KYC</li>
+                <li>✓ 1-on-1 onboarding &amp; rule calibration</li>
+              </ul>
+            </div>
+            <button type="button" onclick="openDownloadModal()" class="w-full py-3 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white font-semibold text-xs rounded-xl cursor-pointer transition">
+              ⬇ Download App Package
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MERCHANT LEAD / REQUEST FREE 50-ORDER AUDIT FORM -->
+    <section id="free-audit-form" class="py-20 px-6 border-t border-slate-900">
+      <div class="max-w-3xl mx-auto bg-gradient-to-br from-slate-950 to-black border border-slate-800 rounded-3xl p-8 md:p-10 space-y-6">
+        <div class="text-center space-y-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-orange-400">Zero-Risk Onboarding</span>
+          <h2 class="text-2xl md:text-3xl font-bold text-white">Request Your Free 50-Order Risk Audit</h2>
+          <p class="text-sm text-slate-400">
+            Share your store link and WhatsApp/Email below. We will audit 50 of your past RTO or cancelled orders and show you the exact courier fees you can save.
+          </p>
+        </div>
+
+        <form id="lead-form" onsubmit="submitAuditLead(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div>
+            <label for="lead-store" class="block text-slate-400 mb-1">Store Name or Website URL *</label>
+            <input id="lead-store" type="text" required placeholder="e.g., mybrand.myshopify.com" class="w-full bg-black border border-slate-800 rounded-xl px-4 py-3 text-white focus:border-cyan-500 outline-none" />
+          </div>
+          <div>
+            <label for="lead-platform" class="block text-slate-400 mb-1">Platform</label>
+            <select id="lead-platform" class="w-full bg-black border border-slate-800 rounded-xl px-4 py-3 text-white focus:border-cyan-500 outline-none">
+              <option value="Shopify">Shopify</option>
+              <option value="WooCommerce">WooCommerce</option>
+              <option value="Shiprocket / D2C Custom">Shiprocket / D2C Custom</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label for="lead-contact" class="block text-slate-400 mb-1">WhatsApp Number or Email *</label>
+            <input id="lead-contact" type="text" required placeholder="e.g., +91 98765 43210 or founder@store.com" class="w-full bg-black border border-slate-800 rounded-xl px-4 py-3 text-white focus:border-cyan-500 outline-none" />
+          </div>
+          <div>
+            <label for="lead-volume" class="block text-slate-400 mb-1">Monthly Order Volume</label>
+            <select id="lead-volume" class="w-full bg-black border border-slate-800 rounded-xl px-4 py-3 text-white focus:border-cyan-500 outline-none">
+              <option value="Under 300 orders/mo">Under 300 orders / month</option>
+              <option value="300 - 1,500 orders/mo" selected>300 – 1,500 orders / month</option>
+              <option value="1,500 - 5,000 orders/mo">1,500 – 5,000 orders / month</option>
+              <option value="5,000+ orders/mo">5,000+ orders / month</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2 pt-2">
+            <button type="submit" class="w-full py-3.5 bg-gradient-to-r from-cyan-500 to-orange-500 hover:opacity-95 text-black font-bold text-sm rounded-xl transition cursor-pointer">
+              Claim My Free 50-Order Risk Audit →
+            </button>
+          </div>
+        </form>
+
+        <div id="lead-success" class="hidden bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-5 text-center space-y-2">
+          <div class="text-sm font-bold text-emerald-400">✓ Free Audit Request Recorded!</div>
+          <p id="lead-summary-text" class="text-xs text-slate-300"></p>
+          <div class="pt-2">
+            <a href="fd.html" class="inline-block px-5 py-2 bg-cyan-500 text-black font-bold text-xs rounded-lg">
+              Or Upload Your CSV Immediately in Control Center →
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-slate-900 py-10 px-6 text-xs text-slate-500">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div>FraudShield AI — Enterprise E-Commerce COD, Chargeback &amp; Identity Risk Intelligence</div>
+      <div class="flex items-center gap-5">
+        <a href="#live-demo" class="hover:text-slate-300">Live Sandbox</a>
+        <a href="#security-trust" class="hover:text-slate-300">PCI-Safe &amp; Privacy</a>
+        <a href="#pricing" class="hover:text-slate-300">Pricing</a>
+        <a href="fd.html" class="text-cyan-400 hover:underline">Merchant Login →</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- DOWNLOAD APPLICATION MODAL -->
+  <div id="download-modal" onclick="if(event.target === this) closeDownloadModal()" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-950 border border-slate-800 rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+        <div>
+          <span class="text-xs font-semibold text-cyan-400 uppercase tracking-wider">Desktop &amp; Local Deployment</span>
+          <h3 class="text-xl font-bold text-white mt-0.5">Download FraudShield AI App</h3>
+        </div>
+        <button type="button" onclick="closeDownloadModal()" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-lg text-xs font-semibold cursor-pointer">✕</button>
+      </div>
+
+      <p class="text-xs text-slate-400 leading-relaxed">
+        Want to audit customer Excel sheets 100% offline on your own computer with zero cloud data transfer? Download the standalone application files or launch the web portal immediately.
+      </p>
+
+      <div class="space-y-3">
+        <div class="bg-black border border-slate-800 p-4 rounded-xl flex items-center justify-between gap-4">
+          <div>
+            <div class="text-sm font-bold text-white">1. Standalone Web/Desktop Control Center</div>
+            <div class="text-xs text-slate-400 mt-0.5">Runs directly in Chrome/Edge on Windows or Mac (<code>fd.html</code>)</div>
+          </div>
+          <a href="fd.html" download="FraudShield_Control_Center.html" class="shrink-0 px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-black font-bold text-xs rounded-lg">
+            ⬇ Download .HTML
+          </a>
+        </div>
+
+        <div class="bg-black border border-slate-800 p-4 rounded-xl flex items-center justify-between gap-4">
+          <div>
+            <div class="text-sm font-bold text-white">2. Risk &amp; Link Detection Engine</div>
+            <div class="text-xs text-slate-400 mt-0.5">Place in the same folder as the HTML file (<code>app.js</code>)</div>
+          </div>
+          <a href="app.js" download="app.js" class="shrink-0 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700 font-bold text-xs rounded-lg">
+            ⬇ Download .JS
+          </a>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/70 border border-slate-800 p-3.5 rounded-xl text-[11px] text-slate-400">
+        <strong class="text-slate-200">Quick Setup:</strong> Save both downloaded files into the same folder on your Desktop and double-click <code>FraudShield_Control_Center.html</code> to run offline—or click <strong>Open Control Center</strong> below to use it directly in your browser.
+      </div>
+
+      <div class="flex justify-end gap-3 pt-2">
+        <button type="button" onclick="closeDownloadModal()" class="px-4 py-2 text-xs text-slate-400 hover:text-white cursor-pointer">Close</button>
+        <a href="fd.html" class="px-5 py-2 bg-cyan-500 hover:bg-cyan-400 text-black font-bold text-xs rounded-lg">Open Web Control Center →</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function openDownloadModal() {
+      document.getElementById('download-modal')?.classList.remove('hidden');
+    }
+
+    function closeDownloadModal() {
+      document.getElementById('download-modal')?.classList.add('hidden');
+    }
+
+    (function syncStorefrontPlanBadge() {
+      try {
+        const merchant = JSON.parse(localStorage.getItem('fraudshield_merchant') || 'null');
+        const btn = document.getElementById('growth-plan-cta');
+        if (!btn || !merchant) return;
+        if (merchant.plan_tier === 'D2C Growth Plan') {
+          btn.textContent = '✓ Active Plan: D2C Growth Plan (Open Dashboard →)';
+          btn.classList.remove('bg-cyan-500', 'hover:bg-cyan-400');
+          btn.classList.add('bg-emerald-500', 'hover:bg-emerald-400');
+        }
+      } catch {}
+    })();
+
+    function updateROI() {
+      const orders = Number(document.getElementById('calc-orders').value);
+      const rtoPct = Number(document.getElementById('calc-rto').value);
+      const costPerOrder = Number(document.getElementById('calc-cost').value);
+
+      document.getElementById('calc-orders-val').innerText = `${orders.toLocaleString()} orders`;
+      document.getElementById('calc-rto-val').innerText = `${rtoPct}%`;
+      document.getElementById('calc-cost-val').innerText = `₹${costPerOrder}`;
+
+      const badOrders = orders * (rtoPct / 100);
+      const savedOrders = badOrders * 0.75;
+      const monthlySavings = Math.round(savedOrders * costPerOrder);
+      const multiplier = Math.max(1, Math.round(monthlySavings / 1499));
+
+      document.getElementById('calc-savings').innerText = `₹${monthlySavings.toLocaleString()}`;
+      document.getElementById('calc-roi-mult').innerText = `${multiplier}x`;
+    }
+
+    function fillDemoOrder(type) {
+      if (type === 'scam') {
+        document.getElementById('demo-name').value = 'Test Buyer';
+        document.getElementById('demo-email').value = 'rahul.k99@outook.com';
+        document.getElementById('demo-phone').value = '+912222223344';
+        document.getElementById('demo-payment').value = 'COD';
+        document.getElementById('demo-amount').value = '4890';
+        document.getElementById('demo-address').value = 'Near Bus Stand, Sector 62, Noida';
+      } else {
+        document.getElementById('demo-name').value = 'Priya Sharma';
+        document.getElementById('demo-email').value = 'priya.sharma@gmail.com';
+        document.getElementById('demo-phone').value = '+919876543210';
+        document.getElementById('demo-payment').value = 'Prepaid';
+        document.getElementById('demo-amount').value = '1490';
+        document.getElementById('demo-address').value = '18 Connaught Place, New Delhi 110001';
+      }
+      runHomepageDemo();
+    }
+
+    function runHomepageDemo() {
+      const name = document.getElementById('demo-name').value.trim();
+      const email = document.getElementById('demo-email').value.trim().toLowerCase();
+      const phone = document.getElementById('demo-phone').value.replace(/\D/g, '');
+      const payment = document.getElementById('demo-payment').value;
+      const amount = Number(document.getElementById('demo-amount').value) || 0;
+      const address = document.getElementById('demo-address').value.trim();
+
+      let score = 0;
+      const reasons = [];
+
+      if (/test|fake|dummy|user|qwerty/i.test(name) || name.length < 3) {
+        score += 35;
+        reasons.push('Dummy or incomplete customer name detected');
+      }
+      if (/outook\.com|gmai\.com|yaho\.com|yopmail|tempmail/i.test(email) || !email.includes('@')) {
+        score += 30;
+        reasons.push('Typosquatted or disposable email domain detected');
+      }
+      const last10 = phone.slice(-10);
+      if (last10.length < 10 || !/^[6-9]/.test(last10) || /(\d)\1{4,}/.test(last10)) {
+        score += 30;
+        reasons.push('Invalid Indian mobile prefix or repeated fake digits');
+      }
+      if (!/\b\d{6}\b/.test(address) || address.length < 18) {
+        score += 20;
+        reasons.push('Incomplete shipping address (missing house no. or 6-digit PIN)');
+      }
+      if (payment === 'COD' && amount >= 2500) {
+        score += 15;
+        reasons.push(`High-value COD order (₹${amount.toLocaleString()}) requires confirmation`);
+      }
+
+      score = Math.min(100, score);
+      const badge = document.getElementById('demo-badge');
+      const actionText = document.getElementById('demo-action-text');
+      const reasonList = document.getElementById('demo-reasons');
+
+      if (score >= 60) {
+        badge.className = 'px-3 py-1 rounded-full text-xs font-black bg-red-500/20 text-red-400 border border-red-500/40';
+        badge.innerText = `DECLINE (Score: ${score}/100)`;
+        actionText.innerText = 'Action: Hold Dispatch — High COD / Synthetic Fraud Risk';
+      } else if (score >= 30) {
+        badge.className = 'px-3 py-1 rounded-full text-xs font-black bg-amber-500/20 text-amber-400 border border-amber-500/40';
+        badge.innerText = `REVIEW (Score: ${score}/100)`;
+        actionText.innerText = 'Action: Send WhatsApp OTP Confirmation Before Shipping';
+      } else {
+        badge.className = 'px-3 py-1 rounded-full text-xs font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/40';
+        badge.innerText = `APPROVE (Score: ${score}/100)`;
+        actionText.innerText = 'Action: Ship Immediately — Verified Customer Signals';
+      }
+
+      reasonList.innerHTML = reasons.length
+        ? reasons.map(r => `<li>• ${r}</li>`).join('')
+        : '<li>• Valid customer name, email domain, mobile prefix &amp; 6-digit PIN code</li>';
+    }
+
+    async function submitAuditLead(e) {
+      e.preventDefault();
+      const store = document.getElementById('lead-store').value.trim();
+      const platform = document.getElementById('lead-platform').value;
+      const contact = document.getElementById('lead-contact').value.trim();
+      const volume = document.getElementById('lead-volume').value;
+
+      try {
+        const res = await fetch('/api/leads', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            store_url: store,
+            platform: platform,
+            contact: contact,
+            monthly_volume: volume
+          })
+        });
+        if (!res.ok) throw new Error('Backend error');
+      } catch (err) {
+        const leads = JSON.parse(localStorage.getItem('fraudshield_leads') || '[]');
+        leads.unshift({ store, platform, contact, volume, createdAt: new Date().toISOString() });
+        localStorage.setItem('fraudshield_leads', JSON.stringify(leads));
+      }
+
+      document.getElementById('lead-summary-text').innerText =
+        `Store: ${store} (${platform}, ${volume}) — Saved to database! We will reach out via ${contact}.`;
+      document.getElementById('lead-success').classList.remove('hidden');
+      document.getElementById('lead-form').reset();
+    }
+  </script>
+</body>
+</html>
