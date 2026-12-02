@@ -67,6 +67,12 @@ class PgCursorWrapper:
 
         self._is_pragma = False
         pg_sql = _adapt_sql_for_postgres(sql)
+        pg_sql = re.sub(
+            r"ALTER\s+TABLE\s+(\w+)\s+ADD\s+COLUMN\s+(?!IF\s+NOT\s+EXISTS)",
+            r"ALTER TABLE \1 ADD COLUMN IF NOT EXISTS ",
+            pg_sql,
+            flags=re.IGNORECASE,
+        )
         if pg_sql.lstrip().upper().startswith("INSERT ") and "RETURNING" not in pg_sql.upper():
             try:
                 self._cur.execute(pg_sql + " RETURNING id", params)
@@ -88,6 +94,7 @@ class PgCursorWrapper:
         if self._is_pragma:
             return []
         return self._cur.fetchall()
+
 
 class PgConnectionWrapper:
     def __init__(self, raw_conn):
