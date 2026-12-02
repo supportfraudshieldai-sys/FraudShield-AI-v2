@@ -1,15 +1,22 @@
-import sqlite3
 import hashlib
+import os
+import re
 import secrets
+import sqlite3
 from datetime import datetime
 
+try:
+    import psycopg2
+    import psycopg2.extras
+    HAS_POSTGRES = True
+except ImportError:
+    HAS_POSTGRES = False
+
 DB_PATH = "fraudshield.db"
-
-
-def get_connection():
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
-    conn.row_factory = sqlite3.Row
-    return conn
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+USE_POSTGRES = bool(
+    DATABASE_URL and DATABASE_URL.startswith(("postgres://", "postgresql://")) and HAS_POSTGRES
+)
 
 
 def hash_indicator(value: str) -> str:
@@ -34,6 +41,66 @@ def verify_password(password: str, stored_hash: str) -> bool:
     return hash_password(password, salt) == stored_hash
 
 
+def _adapt_sql_for_postgres(sql: str) -> str:
+    adapted = re.sub(
+        r"INTEGER\s+PRIMARY\s+KEY\s+AUTOINCREMENT",
+        "SERIAL PRIMARY KEY",
+        sql,
+        flags=re.IGNORECASE,
+    )
+    adapted = adapted.replace("?", "%s")
+    return adapted
+
+
+class PgCursorWrapper:
+    def __init__(self, raw_cursor):
+        self._cur = raw_cursor
+        self.lastrowid = None
+
+    def execute(self, sql: str, params=()):
+        pg_sql = _adapt_sql_for_postgres(sql)
+        if pg_sql.lstrip().upper().startswith("INSERT ") and "RETURNING" not in pg_sql.upper():
+            try:
+                self._cur.execute(pg_sql + " RETURNING id", params)
+                row = self._cur.fetchone()
+                self.lastrowid = row["id"] if row and "id" in row else None
+                return self
+            except Exception:
+                self._cur.connection.rollback()
+        self._cur.execute(pg_sql, params)
+        self.lastrowid = None
+        return self
+
+    def fetchone(self):
+        return self._cur.fetchone()
+
+    def fetchall(self):
+        return self._cur.fetchall()
+
+
+class PgConnectionWrapper:
+    def __init__(self, raw_conn):
+        self._conn = raw_conn
+
+    def cursor(self):
+        return PgCursorWrapper(self._conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor))
+
+    def commit(self):
+        self._conn.commit()
+
+    def close(self):
+        self._conn.close()
+
+
+def get_connection():
+    if USE_POSTGRES:
+        conn = psycopg2.connect(DATABASE_URL)
+        return PgConnectionWrapper(conn)
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
 def init_db():
     conn = get_connection()
     cur = conn.cursor()
@@ -52,13 +119,14 @@ def init_db():
         )
     """)
 
-    # Safely add email/password_hash if upgrading an existing fraudshield.db
-    cur.execute("PRAGMA table_info(merchants)")
-    cols = {row["name"] for row in cur.fetchall()}
-    if "email" not in cols:
-        cur.execute("ALTER TABLE merchants ADD COLUMN email TEXT")
-    if "password_hash" not in cols:
-        cur.execute("ALTER TABLE merchants ADD COLUMN password_hash TEXT")
+    # Safely add email/password_hash if upgrading an existing local SQLite fraudshield.db
+    if not USE_POSTGRES:
+        cur.execute("PRAGMA table_info(merchants)")
+        cols = {row["name"] for row in cur.fetchall()}
+        if "email" not in cols:
+            cur.execute("ALTER TABLE merchants ADD COLUMN email TEXT")
+        if "password_hash" not in cols:
+            cur.execute("ALTER TABLE merchants ADD COLUMN password_hash TEXT")
 
     cur.execute("""
         CREATE TABLE IF NOT EXISTS transactions (
