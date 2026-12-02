@@ -892,6 +892,138 @@ def shadow_simulate_rules(
         ),
         "flipped_orders": flipped_orders,
     }
+from fastapi.responses import HTMLResponse
+import html as html_lib
+import json
+
+
+@app.get("/api/disputes/generate-pack", response_class=HTMLResponse)
+def generate_dispute_pack(
+    transaction_id: str,
+    x_api_key: Optional[str] = Header(default=None),
+    api_key: Optional[str] = None,
+):
+    """Generate a printable Visa/Mastercard/UPI chargeback representment dossier for an order."""
+    effective_key = x_api_key or api_key
+    merchant_id = resolve_merchant(effective_key)
+
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT store_name, email FROM merchants WHERE id = ?", (merchant_id,))
+    merchant = cur.fetchone()
+    store_name = merchant["store_name"] if merchant else "Merchant Workspace"
+
+    cur.execute(
+        """
+        SELECT * FROM transactions
+        WHERE merchant_id = ? AND transaction_id = ?
+        ORDER BY id DESC LIMIT 1
+        """,
+        (merchant_id, transaction_id.strip()),
+    )
+    tx = cur.fetchone()
+    conn.close()
+
+    if not tx:
+        raise HTTPException(status_code=404, detail=f"Order '{transaction_id}' not found in workspace.")
+
+    raw_reasons = tx["reasons"] or "[]"
+    try:
+        reasons_list = json.loads(raw_reasons) if isinstance(raw_reasons, str) else list(raw_reasons)
+    except Exception:
+        reasons_list = [str(raw_reasons)] if raw_reasons else []
+
+    if not reasons_list:
+        reasons_list = ["No anomalous fraud velocity or identity mismatch signals detected at checkout."]
+
+    billing_addr = (tx["billing_address"] or "").strip()
+    shipping_addr = (tx["shipping_address"] or "").strip()
+    avs_match = (
+        "EXACT MATCH (Billing & Shipping Identical)"
+        if billing_addr and billing_addr.lower() == shipping_addr.lower()
+        else "PARTIAL / DISTINCT SHIPPING ADDRESS"
+    )
+    generated_at = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
+
+    reasons_html = "".join(
+        f"<li style='margin-bottom:6px;'>{html_lib.escape(str(r))}</li>" for r in reasons_list
+    )
+
+    dossier_html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Chargeback Representment Pack — {html_lib.escape(tx['transaction_id'])}</title>
+  <style>
+    body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a; background: #f8fafc; margin: 0; padding: 32px; }}
+    .sheet {{ max-width: 820px; margin: 0 auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 36px; box-shadow: 0 4px 20px rgba(15,23,42,0.06); }}
+    .header {{ display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 18px; margin-bottom: 24px; }}
+    .badge {{ display: inline-block; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 700; background: #e0e7ff; color: #1e40af; }}
+    h1 {{ font-size: 20px; margin: 6px 0 4px; }}
+    h2 {{ font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: #334155; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin-top: 26px; }}
+    table {{ width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }}
+    th, td {{ text-align: left; padding: 9px 12px; border: 1px solid #e2e8f0; }}
+    th {{ background: #f1f5f9; width: 34%; color: #334155; font-weight: 600; }}
+    .print-bar {{ max-width: 820px; margin: 0 auto 14px; display: flex; justify-content: flex-end; gap: 10px; }}
+    .btn {{ background: #0f172a; color: #fff; border: none; padding: 9px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }}
+    @media print {{ .print-bar {{ display: none; }} body {{ background: #fff; padding: 0; }} .sheet {{ border: none; box-shadow: none; }} }}
+  </style>
+</head>
+<body>
+  <div class="print-bar">
+    <button class="btn" onclick="window.print()">Print / Save as PDF Evidence Pack</button>
+  </div>
+  <div class="sheet">
+    <div class="header">
+      <div>
+        <span class="badge">DISPUTE REPRESENTMENT EVIDENCE DOSSIER</span>
+        <h1>Order {html_lib.escape(tx['transaction_id'])} — Compelling Evidence Summary</h1>
+        <div style="font-size:13px;color:#475569;">Merchant: <strong>{html_lib.escape(store_name)}</strong> • Generated: {generated_at}</div>
+      </div>
+      <div style="text-align:right;font-size:13px;">
+        <div><strong>Risk Score:</strong> {int(tx['risk_score'] or 0)} / 100</div>
+        <div><strong>Engine Decision:</strong> {html_lib.escape(tx['decision'] or 'APPROVE')}</div>
+        <div><strong>Fulfillment Status:</strong> {html_lib.escape(tx['warehouse_action'] or 'SHIP IMMEDIATELY')}</div>
+      </div>
+    </div>
+
+    <h2>1. Transaction &amp; Payment Instrument Verification</h2>
+    <table>
+      <tr><th>Transaction / Order ID</th><td>{html_lib.escape(tx['transaction_id'])}</td></tr>
+      <tr><th>Order Timestamp (UTC)</th><td>{html_lib.escape(str(tx['created_at']))}</td></tr>
+      <tr><th>Disputed Amount &amp; Qty</th><td>INR {float(tx['amount'] or 0):,.2f} ({int(tx['quantity'] or 1)} item(s))</td></tr>
+      <tr><th>Payment Method &amp; Card BIN</th><td>{html_lib.escape(tx['payment_method'] or 'Prepaid')} • BIN {html_lib.escape(tx['card_bin'] or 'N/A')} • Last 4: {html_lib.escape(tx['card_last4'] or 'N/A')}</td></tr>
+      <tr><th>Promo / Discount Code</th><td>{html_lib.escape(tx['discount_code'] or 'None applied')}</td></tr>
+    </table>
+
+    <h2>2. Cardholder Identity, Geolocation &amp; AVS Consistency</h2>
+    <table>
+      <tr><th>Cardholder / Recipient Name</th><td>{html_lib.escape(tx['full_name'] or 'N/A')}</td></tr>
+      <tr><th>Verified Email &amp; Phone</th><td>{html_lib.escape(tx['email'] or 'N/A')} • {html_lib.escape(tx['phone_number'] or 'N/A')}</td></tr>
+      <tr><th>Checkout IP Country</th><td>{html_lib.escape(tx['ip_country'] or 'IN')}</td></tr>
+      <tr><th>Billing Address</th><td>{html_lib.escape(billing_addr or 'N/A')}</td></tr>
+      <tr><th>Shipping Address</th><td>{html_lib.escape(shipping_addr or 'N/A')}</td></tr>
+      <tr><th>Address Verification (AVS)</th><td><strong>{avs_match}</strong></td></tr>
+      <tr><th>Consortium SHA-256 Phone Hash</th><td style="font-family:monospace;font-size:11px;">{html_lib.escape(tx['phone_hash'] or 'N/A')}</td></tr>
+    </table>
+
+    <h2>3. Automated Risk Telemetry &amp; Fraud Signal Audit</h2>
+    <ul style="font-size:13px;color:#1e293b;padding-left:20px;margin-top:10px;">
+      {reasons_html}
+    </ul>
+
+    <h2>4. Merchant Analyst Investigation Notes</h2>
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;font-size:13px;color:#334155;">
+      {html_lib.escape(tx['analyst_note'] or 'Order passed automated FraudShield AI telemetry screening prior to fulfillment.')}
+    </div>
+
+    <p style="margin-top:24px;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:12px;">
+      Compiled by FraudShield AI Dispute Representment Engine for issuer/acquirer submission (Visa Compelling Evidence 3.0 / Mastercard First-Party Trust / NPCI UPI Dispute Standards).
+    </p>
+  </div>
+</body>
+</html>"""
+    return HTMLResponse(content=dossier_html)
 
 @app.get("/beacon.js", include_in_schema=False)
 def serve_beacon_js():

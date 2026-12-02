@@ -1481,3 +1481,16 @@ document.addEventListener("DOMContentLoaded", () => {
     runShadowSimulation();
   }
 });
+function exportDisputePack(orderIdFromRow = "") {
+  const inputEl = document.getElementById("disputeOrderIdInput");
+  const orderId = (orderIdFromRow || (inputEl ? inputEl.value : "")).trim();
+
+  if (!orderId) {
+    alert("Enter or select an Order ID first to generate its chargeback evidence pack.");
+    return;
+  }
+
+  const apiKey = localStorage.getItem("fs_api_key") || "fs_live_demo_key_2026";
+  const url = `/api/disputes/generate-pack?transaction_id=${encodeURIComponent(orderId)}&api_key=${encodeURIComponent(apiKey)}`;
+  window.open(url, "_blank", "noopener");
+}

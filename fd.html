@@ -464,6 +464,28 @@
     </div>
 
     <!-- RECENT LOGS WITH SEARCH -->
+     <!-- Chargeback Representment Pack Exporter -->
+<div class="mb-4 bg-slate-900/90 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+  <div>
+    <h4 class="text-sm font-semibold text-white">Chargeback Representment Evidence Pack</h4>
+    <p class="text-xs text-slate-400">Export a printable issuer-ready PDF/HTML dispute dossier with AVS, BIN, IP, and risk telemetry logs.</p>
+  </div>
+  <div class="flex items-center gap-2">
+    <input
+      id="disputeOrderIdInput"
+      type="text"
+      placeholder="Enter Order ID (e.g. ORD-9021)"
+      class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+    />
+    <button
+      type="button"
+      onclick="exportDisputePack()"
+      class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition whitespace-nowrap"
+    >
+      Export Dispute Pack
+    </button>
+  </div>
+</div>
     <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
       <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div class="flex items-center gap-3">
