@@ -1511,10 +1511,11 @@ function exportCurrentModalDisputePack() {
 async function saveShopifyIntegration() {
   const shopDomain = (document.getElementById("shopifyDomainInput")?.value || "").trim();
   const shopifyToken = (document.getElementById("shopifyTokenInput")?.value || "").trim();
+  const shopifyWebhookSecret = (document.getElementById("shopifyWebhookSecretInput")?.value || "").trim();
   const statusEl = document.getElementById("shopifyConnectStatus");
 
   if (!shopDomain || !shopifyToken) {
-    alert("Enter both your .myshopify.com store domain and Admin API access token (shpat_...).");
+    alert("Enter both your .myshopify.com store domain and Admin API credentials.");
     return;
   }
 
@@ -1522,12 +1523,16 @@ async function saveShopifyIntegration() {
   const res = await fetch("/api/integrations/shopify", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-API-Key": apiKey },
-    body: JSON.stringify({ shop_domain: shopDomain, shopify_access_token: shopifyToken }),
+    body: JSON.stringify({
+      shop_domain: shopDomain,
+      shopify_access_token: shopifyToken,
+      shopify_webhook_secret: shopifyWebhookSecret,
+    }),
   });
 
   if (res.ok) {
     const data = await res.json();
-    if (statusEl) statusEl.textContent = `Connected to ${data.shop_domain} — Auto-Tag & Hold active.`;
+    if (statusEl) statusEl.textContent = `Connected to ${data.shop_domain} — Auto-Tag, Hold & HMAC active.`;
   } else {
     alert("Failed to save Shopify credentials. Check your API key and try again.");
   }

@@ -4,21 +4,30 @@ import hashlib
 import base64
 import json
 import secrets
+import html as html_lib
+import urllib.parse
+import urllib.request
+import urllib.error
 from datetime import datetime, timedelta
 from email.message import EmailMessage
 from typing import List, Optional
 
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from google.oauth2.credentials import Credentials
 from google.auth.transport.requests import Request as GoogleRequest
 from googleapiclient.discovery import build
 
-from database import get_connection, init_db, hash_password, verify_password
+from database import USE_POSTGRES, get_connection, init_db, hash_password, verify_password
 from risk_engine import score_order
+from consortium_ml import (
+    check_and_update_consortium,
+    record_consortium_outcome,
+    retrain_lightgbm_model,
+)
 
 init_db()
 
@@ -26,10 +35,13 @@ init_db()
 def ensure_plan_tier_column():
     conn = get_connection()
     cur = conn.cursor()
-    cur.execute("PRAGMA table_info(merchants)")
-    columns = [row["name"] for row in cur.fetchall()]
-    if "plan_tier" not in columns:
-        cur.execute("ALTER TABLE merchants ADD COLUMN plan_tier TEXT DEFAULT 'Free Risk Audit'")
+    if USE_POSTGRES:
+        cur.execute("ALTER TABLE merchants ADD COLUMN IF NOT EXISTS plan_tier TEXT DEFAULT 'Free Risk Audit'")
+    else:
+        cur.execute("PRAGMA table_info(merchants)")
+        columns = [row["name"] for row in cur.fetchall()]
+        if "plan_tier" not in columns:
+            cur.execute("ALTER TABLE merchants ADD COLUMN plan_tier TEXT DEFAULT 'Free Risk Audit'")
     cur.execute("UPDATE merchants SET plan_tier = 'Free Risk Audit' WHERE plan_tier IS NULL OR plan_tier = 'Free Starter'")
     conn.commit()
     conn.close()
@@ -108,6 +120,25 @@ class ResetPasswordRequest(BaseModel):
 
 class PlanUpdateRequest(BaseModel):
     plan_tier: str
+
+
+class ShopifyIntegrationRequest(BaseModel):
+    shop_domain: str
+    shopify_access_token: str
+    shopify_webhook_secret: Optional[str] = ""
+
+
+class AccountLifecycleEvent(BaseModel):
+    event_type: str  # signup | login | password_reset | loyalty_redeem
+    email: str
+    ip_address: Optional[str] = ""
+    ip_country: Optional[str] = "India"
+    device_hash: Optional[str] = ""
+
+
+class ShadowSimulationRequest(BaseModel):
+    decline_threshold: int
+    review_threshold: int
 
 
 VALID_PLANS = ("Free Risk Audit", "D2C Growth Plan", "Offline Desktop")
@@ -688,26 +719,13 @@ def update_merchant_plan(
     background_tasks.add_task(notify_developer_activity, f"PLAN UPDATED: {new_plan.upper()}", store_name, email, new_plan)
     return {"status": "updated", "merchant_id": merchant_id, "plan_tier": new_plan}
 
-import urllib.request
-import urllib.error
-
-
-class ShopifyIntegrationRequest(BaseModel):
-    shop_domain: str
-    shopify_access_token: str
-
-
-import urllib.parse
-import urllib.request
-import urllib.error
-
 
 @app.post("/api/integrations/shopify")
 def save_shopify_integration(
     req: ShopifyIntegrationRequest,
     x_api_key: Optional[str] = Header(default=None),
 ):
-    """Save a merchant's Shopify store domain and Admin API access token or client_id:client_secret."""
+    """Save a merchant's Shopify store domain, Admin API credentials, and webhook signing secret."""
     merchant_id = resolve_merchant(x_api_key)
     clean_domain = req.shop_domain.strip().lower().replace("https://", "").replace("http://", "").rstrip("/")
     if clean_domain and not clean_domain.endswith(".myshopify.com"):
@@ -716,8 +734,8 @@ def save_shopify_integration(
     conn = get_connection()
     cur = conn.cursor()
     cur.execute(
-        "UPDATE merchants SET shop_domain = ?, shopify_access_token = ? WHERE id = ?",
-        (clean_domain, req.shopify_access_token.strip(), merchant_id),
+        "UPDATE merchants SET shop_domain = ?, shopify_access_token = ?, shopify_webhook_secret = ? WHERE id = ?",
+        (clean_domain, req.shopify_access_token.strip(), (req.shopify_webhook_secret or "").strip(), merchant_id),
     )
     conn.commit()
     conn.close()
@@ -849,7 +867,8 @@ def apply_shopify_risk_actions(
         return {"status": "ok", "actions": actions_taken}
     except Exception as exc:
         return {"status": "error", "detail": str(exc)}
-    
+
+
 @app.post("/api/webhook/shopify")
 async def shopify_webhook(
     request: Request,
@@ -864,12 +883,31 @@ async def shopify_webhook(
     if x_shopify_hmac_sha256:
         conn = get_connection()
         cur = conn.cursor()
-        cur.execute("SELECT webhook_secret FROM merchants WHERE id = ?", (merchant_id,))
-        secret = cur.fetchone()["webhook_secret"].encode("utf-8")
+        cur.execute(
+            "SELECT webhook_secret, shopify_webhook_secret, shopify_access_token FROM merchants WHERE id = ?",
+            (merchant_id,),
+        )
+        m_row = cur.fetchone()
         conn.close()
 
-        digest = base64.b64encode(hmac.new(secret, raw_body, hashlib.sha256).digest()).decode("utf-8")
-        if not hmac.compare_digest(digest, x_shopify_hmac_sha256):
+        candidate_secrets = []
+        if m_row:
+            if m_row.get("shopify_webhook_secret"):
+                candidate_secrets.append(m_row["shopify_webhook_secret"].strip())
+            if m_row.get("shopify_access_token") and ":" in m_row["shopify_access_token"]:
+                candidate_secrets.append(m_row["shopify_access_token"].split(":", 1)[1].strip())
+            if m_row.get("webhook_secret"):
+                candidate_secrets.append(m_row["webhook_secret"].strip())
+
+        valid_hmac = any(
+            hmac.compare_digest(
+                base64.b64encode(hmac.new(sec.encode("utf-8"), raw_body, hashlib.sha256).digest()).decode("utf-8"),
+                x_shopify_hmac_sha256,
+            )
+            for sec in candidate_secrets
+            if sec
+        )
+        if not valid_hmac:
             raise HTTPException(status_code=401, detail="Invalid Shopify HMAC signature")
 
     order = json.loads(raw_body.decode("utf-8"))
@@ -906,20 +944,6 @@ async def shopify_webhook(
 
     return result
 
-
-from consortium_ml import (
-    check_and_update_consortium,
-    record_consortium_outcome,
-    retrain_lightgbm_model,
-)
-
-
-class AccountLifecycleEvent(BaseModel):
-    event_type: str  # signup | login | password_reset | loyalty_redeem
-    email: str
-    ip_address: Optional[str] = ""
-    ip_country: Optional[str] = "India"
-    device_hash: Optional[str] = ""
 
 @app.post("/api/events/account")
 def evaluate_account_lifecycle(evt: AccountLifecycleEvent, x_api_key: Optional[str] = Header(default=None)):
@@ -971,10 +995,6 @@ def trigger_ml_retrain(x_admin_secret: Optional[str] = Header(default=None)):
     if not x_admin_secret or not hmac.compare_digest(x_admin_secret, ADMIN_MASTER_SECRET):
         raise HTTPException(status_code=403, detail="Invalid Admin Master Secret.")
     return retrain_lightgbm_model()
-
-class ShadowSimulationRequest(BaseModel):
-    decline_threshold: int
-    review_threshold: int
 
 
 @app.post("/api/rules/shadow-simulate")
@@ -1067,9 +1087,6 @@ def shadow_simulate_rules(
         ),
         "flipped_orders": flipped_orders,
     }
-from fastapi.responses import HTMLResponse
-import html as html_lib
-import json
 
 
 @app.get("/api/disputes/generate-pack", response_class=HTMLResponse)
@@ -1200,9 +1217,11 @@ def generate_dispute_pack(
 </html>"""
     return HTMLResponse(content=dossier_html)
 
+
 @app.get("/beacon.js", include_in_schema=False)
 def serve_beacon_js():
     return FileResponse(os.path.join(BASE_DIR, "beacon.js"), media_type="application/javascript")
+
 
 @app.get("/robots.txt", response_class=PlainTextResponse, include_in_schema=False)
 def robots_txt(request: Request):

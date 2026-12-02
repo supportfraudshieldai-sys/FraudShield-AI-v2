@@ -138,17 +138,13 @@ def init_db():
     """)
 
     # Safely add email/password_hash if upgrading an existing local SQLite fraudshield.db
-    if not USE_POSTGRES:
-        cur.execute("PRAGMA table_info(merchants)")
-        cols = {row["name"] for row in cur.fetchall()}
-        if "email" not in cols:
-            cur.execute("ALTER TABLE merchants ADD COLUMN email TEXT")
-        if "password_hash" not in cols:
-            cur.execute("ALTER TABLE merchants ADD COLUMN password_hash TEXT")
-            # Ensure Shopify integration columns exist on both SQLite and PostgreSQL
+   # Ensure auth and Shopify integration columns exist on both PostgreSQL and SQLite
     if USE_POSTGRES:
+        cur.execute("ALTER TABLE merchants ADD COLUMN IF NOT EXISTS email TEXT")
+        cur.execute("ALTER TABLE merchants ADD COLUMN IF NOT EXISTS password_hash TEXT")
         cur.execute("ALTER TABLE merchants ADD COLUMN IF NOT EXISTS shop_domain TEXT")
         cur.execute("ALTER TABLE merchants ADD COLUMN IF NOT EXISTS shopify_access_token TEXT")
+        cur.execute("ALTER TABLE merchants ADD COLUMN IF NOT EXISTS shopify_webhook_secret TEXT")
     else:
         cur.execute("PRAGMA table_info(merchants)")
         cols = {row["name"] for row in cur.fetchall()}
@@ -160,6 +156,9 @@ def init_db():
             cur.execute("ALTER TABLE merchants ADD COLUMN shop_domain TEXT")
         if "shopify_access_token" not in cols:
             cur.execute("ALTER TABLE merchants ADD COLUMN shopify_access_token TEXT")
+        if "shopify_webhook_secret" not in cols:
+            cur.execute("ALTER TABLE merchants ADD COLUMN shopify_webhook_secret TEXT")
+            
 
     cur.execute("""
         CREATE TABLE IF NOT EXISTS transactions (
