@@ -450,7 +450,6 @@ def analyze_endpoint(tx: TransactionRequest, x_api_key: Optional[str] = Header(d
     c_bonus, c_reasons = check_and_update_consortium(
         merchant_id, payload["email"], result["phone_hash"], result["address_hash"]
     )
-    # Never apply consortium trust discount when synthetic identity signals were detected
     if result["fraud_type"] == "Synthetic Identity" and c_bonus < 0:
         c_bonus = 0
     result["risk_score"] = max(0, min(100, result["risk_score"] + c_bonus))
@@ -992,21 +991,6 @@ def override_transaction_decision(
         conn.close()
         raise HTTPException(status_code=404, detail=f"Transaction '{transaction_id}' not found.")
 
-    cur.execute(
-        """
-        UPDATE transactions
-        SET decision = ?, warehouse_action = ?, analyst_note = ?
-        WHERE id = ?
-        """,
-        (new_decision, warehouse_action, note_text, tx["id"]),
-    )
-    conn.commit()
-    conn.close()
-
-    record_consortium_outcome(
-        merchant_id, new_decision, tx["email"] or "", tx["phone_hash"] or "", tx["address_hash"] or ""
-    )
-
     shopify_sync = {"skipped": "No linked Shopify order ID"}
     shopify_oid = tx["shopify_order_id"] or ""
     if shopify_oid:
@@ -1017,6 +1001,27 @@ def override_transaction_decision(
             shopify_sync = apply_shopify_risk_actions(
                 merchant_id, shopify_oid, new_decision, int(tx["risk_score"] or 0), reasons_list
             )
+
+    sync_label = (
+        ", ".join(shopify_sync.get("actions", []))
+        if shopify_sync.get("status") == "ok"
+        else shopify_sync.get("detail") or shopify_sync.get("skipped") or ""
+    )
+
+    cur.execute(
+        """
+        UPDATE transactions
+        SET decision = ?, warehouse_action = ?, analyst_note = ?, shopify_sync_status = ?
+        WHERE id = ?
+        """,
+        (new_decision, warehouse_action, note_text, sync_label, tx["id"]),
+    )
+    conn.commit()
+    conn.close()
+
+    record_consortium_outcome(
+        merchant_id, new_decision, tx["email"] or "", tx["phone_hash"] or "", tx["address_hash"] or ""
+    )
 
     return {
         "status": "updated",
@@ -1097,30 +1102,36 @@ async def shopify_webhook(
     # Persist Shopify's numeric order ID and trigger auto-tagging & fulfillment hold
     shopify_numeric_id = str(order.get("id") or "")
     if shopify_numeric_id and isinstance(result, dict):
-        conn = get_connection()
-        cur = conn.cursor()
-        cur.execute(
-            """
-            UPDATE transactions
-            SET shopify_order_id = ?
-            WHERE id = (
-                SELECT id FROM transactions
-                WHERE merchant_id = ? AND transaction_id = ?
-                ORDER BY id DESC LIMIT 1
-            )
-            """,
-            (shopify_numeric_id, merchant_id, tx_req.transaction_id),
-        )
-        conn.commit()
-        conn.close()
-
-        result["shopify_sync"] = apply_shopify_risk_actions(
+        sync_res = apply_shopify_risk_actions(
             merchant_id=merchant_id,
             shopify_order_id=shopify_numeric_id,
             decision=result.get("decision", "APPROVE"),
             risk_score=int(result.get("risk_score", 0)),
             reasons=result.get("reasons") or [],
         )
+        result["shopify_sync"] = sync_res
+        sync_label = (
+            ", ".join(sync_res.get("actions", []))
+            if sync_res.get("status") == "ok"
+            else sync_res.get("detail") or sync_res.get("skipped") or ""
+        )
+
+        conn = get_connection()
+        cur = conn.cursor()
+        cur.execute(
+            """
+            UPDATE transactions
+            SET shopify_order_id = ?, shopify_sync_status = ?
+            WHERE id = (
+                SELECT id FROM transactions
+                WHERE merchant_id = ? AND transaction_id = ?
+                ORDER BY id DESC LIMIT 1
+            )
+            """,
+            (shopify_numeric_id, sync_label, merchant_id, tx_req.transaction_id),
+        )
+        conn.commit()
+        conn.close()
 
     return result
 

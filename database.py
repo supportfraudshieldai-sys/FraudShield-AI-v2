@@ -137,8 +137,7 @@ def init_db():
         )
     """)
 
-    # Safely add email/password_hash if upgrading an existing local SQLite fraudshield.db
-   # Ensure auth and Shopify integration columns exist on both PostgreSQL and SQLite
+    # Ensure auth and Shopify integration columns exist on both PostgreSQL and SQLite
     if USE_POSTGRES:
         cur.execute("ALTER TABLE merchants ADD COLUMN IF NOT EXISTS email TEXT")
         cur.execute("ALTER TABLE merchants ADD COLUMN IF NOT EXISTS password_hash TEXT")
@@ -158,7 +157,6 @@ def init_db():
             cur.execute("ALTER TABLE merchants ADD COLUMN shopify_access_token TEXT")
         if "shopify_webhook_secret" not in cols:
             cur.execute("ALTER TABLE merchants ADD COLUMN shopify_webhook_secret TEXT")
-            
 
     cur.execute("""
         CREATE TABLE IF NOT EXISTS transactions (
@@ -185,10 +183,27 @@ def init_db():
             fraud_type TEXT DEFAULT 'Clean',
             reasons TEXT,
             analyst_note TEXT,
+            shopify_order_id TEXT,
+            shopify_sync_status TEXT,
             created_at TEXT NOT NULL,
             FOREIGN KEY (merchant_id) REFERENCES merchants(id)
         )
     """)
+
+    # Safely add Shopify order ID & sync status columns to existing Neon PostgreSQL / SQLite tables
+    if USE_POSTGRES:
+        cur.execute("ALTER TABLE transactions ADD COLUMN IF NOT EXISTS analyst_note TEXT")
+        cur.execute("ALTER TABLE transactions ADD COLUMN IF NOT EXISTS shopify_order_id TEXT")
+        cur.execute("ALTER TABLE transactions ADD COLUMN IF NOT EXISTS shopify_sync_status TEXT")
+    else:
+        cur.execute("PRAGMA table_info(transactions)")
+        tx_cols = {row["name"] for row in cur.fetchall()}
+        if "analyst_note" not in tx_cols:
+            cur.execute("ALTER TABLE transactions ADD COLUMN analyst_note TEXT")
+        if "shopify_order_id" not in tx_cols:
+            cur.execute("ALTER TABLE transactions ADD COLUMN shopify_order_id TEXT")
+        if "shopify_sync_status" not in tx_cols:
+            cur.execute("ALTER TABLE transactions ADD COLUMN shopify_sync_status TEXT")
 
     cur.execute("""
         CREATE TABLE IF NOT EXISTS audit_leads (

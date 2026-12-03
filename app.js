@@ -1537,3 +1537,27 @@ async function saveShopifyIntegration() {
     alert("Failed to save Shopify credentials. Check your API key and try again.");
   }
 }
+async function overrideTransactionDecision(transactionId, newDecision) {
+  const noteEl = document.getElementById("modal-analyst-note");
+  const analystNote = noteEl ? noteEl.value.trim() : "";
+  const apiKey = localStorage.getItem("fs_api_key") || "fs_live_demo_key_2026";
+
+  const res = await fetch(`/api/transactions/${encodeURIComponent(transactionId)}/decision`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-API-Key": apiKey },
+    body: JSON.stringify({ decision: newDecision, analyst_note: analystNote }),
+  });
+
+  if (!res.ok) {
+    alert("Failed to update transaction decision.");
+    return;
+  }
+
+  const data = await res.json();
+  await syncHistoryFromBackend(true);
+  closeTxModal();
+
+  if (data.shopify_sync && data.shopify_sync.status === "ok") {
+    alert(`Order ${transactionId} updated to ${newDecision}.\nShopify Admin: ${data.shopify_sync.actions.join(", ")}`);
+  }
+}

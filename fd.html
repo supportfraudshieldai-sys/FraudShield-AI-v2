@@ -274,11 +274,11 @@
       <!-- Shopify Admin Auto-Tag & Fulfillment Hold Card -->
       <div class="bg-slate-950/90 border border-emerald-500/30 rounded-2xl p-6">
         <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-          SHOPIFY ADMIN API • AUTO-HOLD &amp; HMAC
+          SHOPIFY ADMIN API • TWO-WAY HOLD &amp; RELEASE
         </span>
         <h3 class="text-lg font-bold text-white mt-2">Shopify Auto-Tagging &amp; Fulfillment Hold</h3>
         <p class="text-sm text-slate-400 mt-1">
-          Automatically tag orders (<code class="text-emerald-300">FraudShield-DECLINE</code> / <code class="text-amber-300">FraudShield-REVIEW</code>) and place a <code class="text-slate-300">high_risk_of_fraud</code> fulfillment hold inside Shopify Admin.
+          Automatically tag orders (<code class="text-emerald-300">FraudShield-DECLINE</code> / <code class="text-amber-300">FraudShield-REVIEW</code>), place a <code class="text-slate-300">high_risk_of_fraud</code> fulfillment hold, and auto-release holds when approved by an analyst.
         </p>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
           <input
@@ -550,7 +550,7 @@
           <thead>
             <tr class="border-b border-slate-800 text-slate-400">
               <th class="py-2 px-3">ID (Click to Inspect)</th><th class="py-2 px-3">Name</th><th class="py-2 px-3">Email</th><th class="py-2 px-3">Phone</th>
-              <th class="py-2 px-3">Amount</th><th class="py-2 px-3">Score</th><th class="py-2 px-3">Decision</th><th class="py-2 px-3">Classification</th>
+              <th class="py-2 px-3">Amount</th><th class="py-2 px-3">Score</th><th class="py-2 px-3">Decision</th><th class="py-2 px-3">Classification</th><th class="py-2 px-3">Shopify Sync</th>
             </tr>
           </thead>
           <tbody id="history-body" class="divide-y divide-slate-800"></tbody>
@@ -707,6 +707,6 @@
   </div>
 
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
