@@ -27,6 +27,15 @@ let settings = JSON.parse(localStorage.getItem('fraud_settings') || '{"decline":
 let lastBatchResults = [];
 let currentFilter = 'ALL';
 
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function getClassificationLabel(tx) {
   const raw = tx.fraud_type || tx.fraud_classification || tx.classification;
   if (raw && raw !== 'undefined' && raw !== 'None') return raw;
@@ -93,7 +102,7 @@ document.addEventListener('click', (e) => {
 function refreshMerchantBadge() {
   const badge = document.getElementById('active-store-badge');
   if (badge) {
-    badge.innerHTML = `<span>🏪 ${ACTIVE_STORE_NAME} • API Key</span><span class="text-[10px]">▾</span>`;
+    badge.innerHTML = `<span>🏪 ${escapeHtml(ACTIVE_STORE_NAME)} • API Key</span><span class="text-[10px]">▾</span>`;
   }
   const ddTitle = document.getElementById('dropdown-store-title');
   const ddKey = document.getElementById('dropdown-api-preview');
@@ -406,6 +415,7 @@ function validateIndianKYCId(idStr, fullName = '') {
 
   return { valid: false, reason: 'Invalid Indian KYC ID format (must be 10-char PAN like ABCDE1234F or 12-digit Aadhaar)' };
 }
+
 function analyzeTransaction(tx, currentHistory) {
   const fullName = (tx.full_name || '').trim();
   const email = (tx.email || '').trim().toLowerCase();
@@ -439,6 +449,9 @@ function analyzeTransaction(tx, currentHistory) {
   let score = 0;
   const reasons = [];
   const signals = { synthetic: false, cardTesting: false, ato: false, docForgery: false, fraudRing: false };
+
+  const digits = phone.replace(/\D/g, '');
+  const local10 = digits.slice(-10);
 
   const nameDummy = checkDummy(fullName);
   if (nameDummy || fullName.split(/\s+/).length < 2) {
@@ -482,8 +495,6 @@ function analyzeTransaction(tx, currentHistory) {
     if (nameEmailSim < 45) { score += 15; reasons.push(`Low name-to-email similarity (${nameEmailSim}%)`); }
   }
 
-  const digits = phone.replace(/\D/g, '');
-  const local10 = digits.slice(-10);
   if (digits.length < 10) {
     score += 45; signals.synthetic = true; reasons.push('Phone number has fewer than 10 digits');
   } else if (new Set(local10.split('')).size <= 2 || /(\d)\1{4,}/.test(local10)) {
@@ -610,33 +621,62 @@ function analyzeTransaction(tx, currentHistory) {
 }
 
 // ==========================================
-// INVESTIGATION MODAL & OVERRIDES
+// INVESTIGATION MODAL & SHOPIFY DISPOSITION
 // ==========================================
-function overrideDecision(txId, newDecision) {
-  const noteInput = document.getElementById('analyst-note-input');
-  const note = noteInput ? noteInput.value.trim() : '';
+async function overrideTransactionDecision(transactionId, newDecision) {
+  const noteEl = document.getElementById('modal-analyst-note');
+  const analystNote = noteEl ? noteEl.value.trim() : '';
 
-  history = history.map(item => {
-    if (item.transaction_id === txId) {
-      return {
-        ...item,
-        decision: newDecision,
-        fraud_type: newDecision === 'APPROVE' ? 'Legitimate (Analyst Approved)' : getClassificationLabel(item),
-        analyst_note: note || `Manually marked ${newDecision} by analyst`
-      };
+  try {
+    const res = await fetch(`${API_BASE}/api/transactions/${encodeURIComponent(transactionId)}/decision`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': MERCHANT_API_KEY
+      },
+      body: JSON.stringify({ decision: newDecision, analyst_note: analystNote }),
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || 'Failed to update transaction decision.');
     }
-    return item;
-  });
 
-  localStorage.setItem('fraud_history', JSON.stringify(history));
-  renderHistory();
-  renderAnalytics();
-  openTxModal(txId);
+    const data = await res.json();
+    await syncHistoryFromBackend(false);
+    closeTxModal();
+
+    if (data.shopify_sync && data.shopify_sync.status === 'ok') {
+      showTopToast(`✓ ${transactionId} → ${newDecision} | Shopify: ${data.shopify_sync.actions.join(', ')}`);
+    } else {
+      showTopToast(`✓ Order ${transactionId} updated to ${newDecision}.`);
+    }
+  } catch (err) {
+    // Offline/local fallback if backend is unreachable
+    history = history.map(item => {
+      if (item.transaction_id === transactionId) {
+        return {
+          ...item,
+          decision: newDecision,
+          fraud_type: newDecision === 'APPROVE' ? 'Legitimate (Analyst Approved)' : getClassificationLabel(item),
+          analyst_note: analystNote || `Manually marked ${newDecision} by analyst`
+        };
+      }
+      return item;
+    });
+    localStorage.setItem('fraud_history', JSON.stringify(history));
+    renderHistory();
+    renderAnalytics();
+    closeTxModal();
+    showTopToast(`Updated ${transactionId} locally (${err.message}).`, true);
+  }
 }
 
 function openTxModal(txId) {
   const tx = history.find(item => item.transaction_id === txId) || lastBatchResults.find(item => item.transaction_id === txId);
   if (!tx) return;
+
+  window.activeCaseTransactionId = tx.transaction_id;
 
   const badgeClass = tx.decision === 'DECLINE' ? 'border-red-500/40 bg-red-500/15 text-red-400'
     : tx.decision === 'REVIEW' ? 'border-amber-500/40 bg-amber-500/15 text-amber-400'
@@ -650,6 +690,12 @@ function openTxModal(txId) {
   const hasAddress = Boolean(targetAddress && targetAddress !== '—');
   const mapEmbedUrl = `https://maps.google.com/maps?q=${encodedAddress}&t=&z=14&ie=UTF8&iwloc=&output=embed`;
   const mapExternalUrl = `https://www.google.com/maps/search/?api=1&query=${encodedAddress}`;
+
+  const shopifySyncBadge = tx.shopify_sync_status
+    ? `<div class="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-3 py-2">
+         <strong>Shopify Sync:</strong> ${escapeHtml(tx.shopify_sync_status)}
+       </div>`
+    : '';
 
   document.getElementById('modal-tx-id').innerText = `${tx.transaction_id} • Case Investigation & Disposition`;
   document.getElementById('modal-tx-title').innerText = `${tx.full_name} — ${classification}`;
@@ -667,14 +713,14 @@ function openTxModal(txId) {
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-950 p-4 rounded-xl border border-slate-800 text-xs">
-      <div><span class="text-slate-400 block">Full Name</span><strong class="text-white">${tx.full_name}</strong></div>
-      <div><span class="text-slate-400 block">Email Address</span><strong class="text-white">${tx.email || '—'}</strong></div>
-      <div><span class="text-slate-400 block">Phone Number</span><strong class="text-white">${tx.phone_number || '—'}</strong></div>
-      <div><span class="text-slate-400 block">Card BIN / Last 4</span><strong class="text-white font-mono">${tx.card_bin || 'N/A'} •••• ${tx.card_last4 || 'N/A'}</strong></div>
-      <div><span class="text-slate-400 block">IP Country</span><strong class="text-white">${tx.ip_country || 'Unknown'}</strong></div>
-      <div><span class="text-slate-400 block">Analyst Status</span><strong class="text-cyan-400">${tx.analyst_note || 'Automated Decision'}</strong></div>
-      <div class="sm:col-span-2"><span class="text-slate-400 block">Billing Address</span><strong class="text-white">${tx.billing_address || '—'}</strong></div>
-      <div class="sm:col-span-2"><span class="text-slate-400 block">Shipping Address</span><strong class="text-white">${tx.shipping_address || '—'}</strong></div>
+      <div><span class="text-slate-400 block">Full Name</span><strong class="text-white">${escapeHtml(tx.full_name)}</strong></div>
+      <div><span class="text-slate-400 block">Email Address</span><strong class="text-white">${escapeHtml(tx.email || '—')}</strong></div>
+      <div><span class="text-slate-400 block">Phone Number</span><strong class="text-white">${escapeHtml(tx.phone_number || '—')}</strong></div>
+      <div><span class="text-slate-400 block">Card BIN / Last 4</span><strong class="text-white font-mono">${escapeHtml(tx.card_bin || 'N/A')} •••• ${escapeHtml(tx.card_last4 || 'N/A')}</strong></div>
+      <div><span class="text-slate-400 block">IP Country</span><strong class="text-white">${escapeHtml(tx.ip_country || 'Unknown')}</strong></div>
+      <div><span class="text-slate-400 block">Analyst Status</span><strong class="text-cyan-400">${escapeHtml(tx.analyst_note || 'Automated Decision')}</strong></div>
+      <div class="sm:col-span-2"><span class="text-slate-400 block">Billing Address</span><strong class="text-white">${escapeHtml(tx.billing_address || '—')}</strong></div>
+      <div class="sm:col-span-2"><span class="text-slate-400 block">Shipping Address</span><strong class="text-white">${escapeHtml(tx.shipping_address || '—')}</strong></div>
     </div>
 
     <!-- Google Maps Location Verification -->
@@ -697,7 +743,7 @@ function openTxModal(txId) {
             referrerpolicy="no-referrer-when-downgrade">
           </iframe>
         </div>
-        <p class="text-[11px] text-slate-400">Showing pin for: <span class="text-slate-200">${targetAddress}</span></p>
+        <p class="text-[11px] text-slate-400">Showing pin for: <span class="text-slate-200">${escapeHtml(targetAddress)}</span></p>
       ` : `
         <p class="text-xs text-slate-500">No shipping or billing address available for this order.</p>
       `}
@@ -705,18 +751,32 @@ function openTxModal(txId) {
 
     <div>
       <h4 class="text-xs uppercase text-slate-400 font-semibold mb-2">Triggered Risk Signals (${reasonsList.length})</h4>
-      <ul class="space-y-2">${reasonsList.map(r => `<li class="text-xs bg-slate-950 border border-slate-800 px-3.5 py-2.5 rounded-lg text-slate-200">• ${r}</li>`).join('')}</ul>
+      <ul class="space-y-2">${reasonsList.map(r => `<li class="text-xs bg-slate-950 border border-slate-800 px-3.5 py-2.5 rounded-lg text-slate-200">• ${escapeHtml(r)}</li>`).join('')}</ul>
     </div>
 
-    <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
-      <h4 class="text-xs uppercase text-slate-400 font-semibold">Analyst Case Disposition</h4>
-      <input id="analyst-note-input" type="text" value="${tx.analyst_note || ''}" placeholder="Add investigation note (e.g. Verified customer via callback)..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
-      <div class="flex gap-3">
-        <button type="button" onclick="overrideDecision('${tx.transaction_id}', 'APPROVE')" class="flex-1 py-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/40 rounded-lg text-xs font-bold cursor-pointer">
-          Override: Approve (False Positive)
+    <!-- Two-Way Analyst Disposition & Shopify Hold Control -->
+    <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold text-slate-300 uppercase tracking-wider">Analyst Disposition &amp; Shopify Hold Control</span>
+        <span class="text-[11px] text-slate-400">Two-Way Admin Sync</span>
+      </div>
+      ${shopifySyncBadge}
+      <input id="modal-analyst-note" type="text"
+        value="${escapeHtml(tx.analyst_note || '')}"
+        placeholder="Add verification note (e.g. Verified customer via callback)..."
+        class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="overrideTransactionDecision('${escapeHtml(tx.transaction_id)}', 'APPROVE')"
+          class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">
+          ✓ Approve &amp; Release Shopify Hold
         </button>
-        <button type="button" onclick="overrideDecision('${tx.transaction_id}', 'DECLINE')" class="flex-1 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/40 rounded-lg text-xs font-bold cursor-pointer">
-          Confirm Fraud: Decline
+        <button type="button" onclick="overrideTransactionDecision('${escapeHtml(tx.transaction_id)}', 'REVIEW')"
+          class="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold cursor-pointer">
+          ⏸ Hold for Review
+        </button>
+        <button type="button" onclick="overrideTransactionDecision('${escapeHtml(tx.transaction_id)}', 'DECLINE')"
+          class="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer">
+          ✕ Confirm Decline &amp; Hold
         </button>
       </div>
     </div>
@@ -838,18 +898,18 @@ function renderResult(res) {
   panel.innerHTML = `
     <div class="flex items-center justify-between border-b border-slate-800 pb-4">
       <div>
-        <span class="text-xs text-slate-400">${res.transaction_id} • Risk Score</span>
+        <span class="text-xs text-slate-400">${escapeHtml(res.transaction_id)} • Risk Score</span>
         <div class="text-5xl font-black ${scoreColor} mt-1">${res.risk_score} <span class="text-sm font-normal text-slate-500">/ 100</span></div>
       </div>
-      <span class="px-4 py-2 rounded-xl border ${badgeClass} text-sm font-bold">${res.decision}</span>
+      <span class="px-4 py-2 rounded-xl border ${badgeClass} text-sm font-bold">${escapeHtml(res.decision)}</span>
     </div>
     <div class="p-4 rounded-xl border ${badgeClass}">
       <div class="text-xs uppercase opacity-80">Detected Classification</div>
-      <div class="text-xl font-bold text-white mt-0.5">${getClassificationLabel(res)}</div>
+      <div class="text-xl font-bold text-white mt-0.5">${escapeHtml(getClassificationLabel(res))}</div>
     </div>
     <div>
       <h3 class="text-xs uppercase text-slate-400 font-semibold mb-2">Triggered Signals &amp; Reasons</h3>
-      <ul class="space-y-2">${(res.reasons || []).map(r => `<li class="text-sm bg-slate-950 border border-slate-800 px-3.5 py-2.5 rounded-lg text-slate-200">• ${r}</li>`).join('')}</ul>
+      <ul class="space-y-2">${(res.reasons || []).map(r => `<li class="text-sm bg-slate-950 border border-slate-800 px-3.5 py-2.5 rounded-lg text-slate-200">• ${escapeHtml(r)}</li>`).join('')}</ul>
     </div>`;
 }
 
@@ -1013,13 +1073,13 @@ async function handleBulkSpreadsheetUpload(file) {
               : 'Clean behavioral & velocity profile';
           return `
             <tr class="hover:bg-slate-800/50">
-              <td class="py-2.5 px-3 font-mono text-cyan-400 cursor-pointer underline" onclick="openTxModal('${t.transaction_id}')">${t.transaction_id}</td>
-              <td class="py-2.5 px-3 text-white">${t.full_name}</td>
-              <td class="py-2.5 px-3 text-slate-300">${t.email || '—'}</td>
+              <td class="py-2.5 px-3 font-mono text-cyan-400 cursor-pointer underline" onclick="openTxModal('${escapeHtml(t.transaction_id)}')">${escapeHtml(t.transaction_id)}</td>
+              <td class="py-2.5 px-3 text-white">${escapeHtml(t.full_name)}</td>
+              <td class="py-2.5 px-3 text-slate-300">${escapeHtml(t.email || '—')}</td>
               <td class="py-2.5 px-3 font-bold text-white">${t.risk_score}/100</td>
-              <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded border text-[11px] font-bold ${badge}">${t.decision}</span></td>
-              <td class="py-2.5 px-3 text-slate-300">${getClassificationLabel(t)}</td>
-              <td class="py-2.5 px-3 text-slate-400">${primaryReason}</td>
+              <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded border text-[11px] font-bold ${badge}">${escapeHtml(t.decision)}</span></td>
+              <td class="py-2.5 px-3 text-slate-300">${escapeHtml(getClassificationLabel(t))}</td>
+              <td class="py-2.5 px-3 text-slate-400">${escapeHtml(primaryReason)}</td>
             </tr>
           `;
         })
@@ -1029,7 +1089,7 @@ async function handleBulkSpreadsheetUpload(file) {
     }
 
     await syncHistoryFromBackend();
-    showTopToast(`Audited & saved ${parsedData.processed || txList.length} orders to SQLite!`);
+    showTopToast(`Audited & saved ${parsedData.processed || txList.length} orders to database!`);
   } catch (err) {
     alert(`Bulk Audit Error: ${err.message}`);
   }
@@ -1154,7 +1214,7 @@ function renderAnalytics() {
     ? '<p class="text-slate-500">No fraud typologies flagged yet.</p>'
     : sorted.map(([label, count]) => {
         const pct = Math.round((count / total) * 100);
-        return `<div onclick="setLogFilter('${label}')" class="cursor-pointer"><div class="flex justify-between mb-1"><span class="text-slate-200 font-medium">${label}</span><span>${count} (${pct}%)</span></div><div class="w-full h-2.5 bg-slate-950 rounded-full"><div class="h-full bg-cyan-500 rounded-full" style="width:${pct}%"></div></div></div>`;
+        return `<div onclick="setLogFilter('${escapeHtml(label)}')" class="cursor-pointer"><div class="flex justify-between mb-1"><span class="text-slate-200 font-medium">${escapeHtml(label)}</span><span>${count} (${pct}%)</span></div><div class="w-full h-2.5 bg-slate-950 rounded-full"><div class="h-full bg-cyan-500 rounded-full" style="width:${pct}%"></div></div></div>`;
       }).join('');
 }
 
@@ -1188,7 +1248,7 @@ function renderHistory() {
   });
 
   if (!filtered.length) {
-    tbody.innerHTML = `<tr><td colspan="8" class="py-6 px-4 text-center text-slate-500">No analyzed transactions in this workspace yet. Run the Simulator, upload a sheet, or trigger a Shopify order.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" class="py-6 px-4 text-center text-slate-500">No analyzed transactions in this workspace yet. Run the Simulator, upload a sheet, or trigger a Shopify order.</td></tr>`;
     return;
   }
 
@@ -1202,16 +1262,21 @@ function renderHistory() {
           ? 'text-amber-400'
           : 'text-emerald-400';
 
+      const syncText = t.shopify_sync_status
+        ? `<span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 text-[11px]">${escapeHtml(t.shopify_sync_status)}</span>`
+        : `<span class="text-slate-600">—</span>`;
+
       return `
-        <tr onclick="openTxModal('${t.transaction_id}')" class="hover:bg-slate-800/50 cursor-pointer transition">
-          <td class="py-3 px-3 font-mono text-xs text-cyan-400 underline">${t.transaction_id}</td>
-          <td class="py-3 px-3 text-xs text-slate-200">${t.full_name || 'Unknown'}</td>
-          <td class="py-3 px-3 text-xs text-slate-400">${t.email || '—'}</td>
-          <td class="py-3 px-3 text-xs text-slate-300">${t.phone_number || '—'}</td>
+        <tr onclick="openTxModal('${escapeHtml(t.transaction_id)}')" class="hover:bg-slate-800/50 cursor-pointer transition">
+          <td class="py-3 px-3 font-mono text-xs text-cyan-400 underline">${escapeHtml(t.transaction_id)}</td>
+          <td class="py-3 px-3 text-xs text-slate-200">${escapeHtml(t.full_name || 'Unknown')}</td>
+          <td class="py-3 px-3 text-xs text-slate-400">${escapeHtml(t.email || '—')}</td>
+          <td class="py-3 px-3 text-xs text-slate-300">${escapeHtml(t.phone_number || '—')}</td>
           <td class="py-3 px-3 text-xs font-semibold text-white">$${Number(t.amount || 0).toFixed(2)}</td>
           <td class="py-3 px-3 text-xs font-bold text-white">${t.risk_score ?? 0}</td>
-          <td class="py-3 px-3 text-xs font-black ${decisionColor}">${t.decision || 'APPROVE'}</td>
-          <td class="py-3 px-3 text-xs text-slate-300">${classification}</td>
+          <td class="py-3 px-3 text-xs font-black ${decisionColor}">${escapeHtml(t.decision || 'APPROVE')}</td>
+          <td class="py-3 px-3 text-xs text-slate-300">${escapeHtml(classification)}</td>
+          <td class="py-3 px-3 text-xs">${syncText}</td>
         </tr>
       `;
     })
@@ -1273,10 +1338,10 @@ async function loadAdminOverview() {
           return `
             <tr class="hover:bg-slate-900/70">
               <td class="py-2.5 px-3 font-mono text-slate-400">#${m.id}</td>
-              <td class="py-2.5 px-3 font-semibold text-white">${m.store_name}</td>
-              <td class="py-2.5 px-3 text-slate-300">${m.email}</td>
+              <td class="py-2.5 px-3 font-semibold text-white">${escapeHtml(m.store_name)}</td>
+              <td class="py-2.5 px-3 text-slate-300">${escapeHtml(m.email)}</td>
               <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded border text-[11px] font-semibold ${tierBadge}">${currentTier}</span></td>
-              <td class="py-2.5 px-3 font-mono text-cyan-400">${m.api_key}</td>
+              <td class="py-2.5 px-3 font-mono text-cyan-400">${escapeHtml(m.api_key)}</td>
               <td class="py-2.5 px-3 font-bold text-emerald-400">${m.total_orders}</td>
               <td class="py-2.5 px-3">
                 <select onchange="toggleMerchantPlan(${m.id}, this.value)" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white cursor-pointer">
@@ -1296,10 +1361,10 @@ async function loadAdminOverview() {
           (l) => `
           <tr class="hover:bg-slate-900/70">
             <td class="py-2.5 px-3 font-mono text-slate-400">#${l.id}</td>
-            <td class="py-2.5 px-3 font-semibold text-cyan-300">${l.store_url}</td>
-            <td class="py-2.5 px-3 text-slate-300">${l.platform || 'Shopify'}</td>
-            <td class="py-2.5 px-3 text-white">${l.contact}</td>
-            <td class="py-2.5 px-3 text-amber-300">${l.monthly_volume || '—'}</td>
+            <td class="py-2.5 px-3 font-semibold text-cyan-300">${escapeHtml(l.store_url)}</td>
+            <td class="py-2.5 px-3 text-slate-300">${escapeHtml(l.platform || 'Shopify')}</td>
+            <td class="py-2.5 px-3 text-white">${escapeHtml(l.contact)}</td>
+            <td class="py-2.5 px-3 text-amber-300">${escapeHtml(l.monthly_volume || '—')}</td>
             <td class="py-2.5 px-3 text-slate-400">${(l.created_at || '').replace('T', ' ').slice(0, 19)}</td>
           </tr>
         `
@@ -1355,7 +1420,7 @@ async function syncHistoryFromBackend(notifyOnManual = false) {
       localStorage.setItem('fraud_history', JSON.stringify(history));
       renderHistory();
       renderAnalytics();
-      if (notifyOnManual) showTopToast(`Synced ${getUniqueHistory().length} orders from SQLite.`);
+      if (notifyOnManual) showTopToast(`Synced ${getUniqueHistory().length} orders from database.`);
     }
   } catch (err) {
     console.info('Running in offline browser mode.');
@@ -1368,22 +1433,26 @@ renderAnalytics();
 syncHistoryFromBackend();
 setInterval(() => syncHistoryFromBackend(false), 10000);
 document.title = `FraudShield AI — ${ACTIVE_STORE_NAME} Control Center`;
+
+// ==========================================
+// SHADOW MODE & DISPUTE PACK EXPORTERS
+// ==========================================
 let shadowDebounceTimer = null;
 
 function badgeForDecision(dec) {
-  const d = (dec || "APPROVE").toUpperCase();
-  if (d === "DECLINE") {
+  const d = (dec || 'APPROVE').toUpperCase();
+  if (d === 'DECLINE') {
     return `<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30">DECLINE</span>`;
   }
-  if (d === "REVIEW") {
+  if (d === 'REVIEW') {
     return `<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">REVIEW</span>`;
   }
   return `<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">APPROVE</span>`;
 }
 
 function onShadowSliderChange() {
-  const revSlider = document.getElementById("shadowReviewSlider");
-  const decSlider = document.getElementById("shadowDeclineSlider");
+  const revSlider = document.getElementById('shadowReviewSlider');
+  const decSlider = document.getElementById('shadowDeclineSlider');
   if (!revSlider || !decSlider) return;
 
   let revVal = parseInt(revSlider.value, 10);
@@ -1394,49 +1463,48 @@ function onShadowSliderChange() {
     revSlider.value = revVal;
   }
 
-  document.getElementById("shadowReviewVal").textContent = revVal;
-  document.getElementById("shadowDeclineVal").textContent = decVal;
+  document.getElementById('shadowReviewVal').textContent = revVal;
+  document.getElementById('shadowDeclineVal').textContent = decVal;
 
   clearTimeout(shadowDebounceTimer);
   shadowDebounceTimer = setTimeout(runShadowSimulation, 220);
 }
 
 async function runShadowSimulation() {
-  const revSlider = document.getElementById("shadowReviewSlider");
-  const decSlider = document.getElementById("shadowDeclineSlider");
+  const revSlider = document.getElementById('shadowReviewSlider');
+  const decSlider = document.getElementById('shadowDeclineSlider');
   if (!revSlider || !decSlider) return;
 
-  const apiKey = localStorage.getItem("fs_api_key") || "fs_live_demo_key_2026";
   const payload = {
     review_threshold: parseInt(revSlider.value, 10),
     decline_threshold: parseInt(decSlider.value, 10),
   };
 
   try {
-    const res = await fetch("/api/rules/shadow-simulate", {
-      method: "POST",
+    const res = await fetch(`${API_BASE}/api/rules/shadow-simulate`, {
+      method: 'POST',
       headers: {
-        "Content-Type": "application/json",
-        "X-API-Key": apiKey,
+        'Content-Type': 'application/json',
+        'X-API-Key': MERCHANT_API_KEY,
       },
       body: JSON.stringify(payload),
     });
     if (!res.ok) return;
     const data = await res.json();
 
-    document.getElementById("simTotalOrders").textContent = data.total_evaluated;
-    document.getElementById("simFlippedCount").textContent = `${data.flipped_count} decisions changed`;
+    document.getElementById('simTotalOrders').textContent = data.total_evaluated;
+    document.getElementById('simFlippedCount').textContent = `${data.flipped_count} decisions changed`;
 
     const delta = data.gmv_delta || 0;
-    const deltaEl = document.getElementById("simGmvDelta");
-    deltaEl.textContent = `${delta >= 0 ? "+" : "-"}₹${Math.abs(delta).toLocaleString("en-IN")}`;
-    deltaEl.className = `text-2xl font-bold mt-1 ${delta >= 0 ? "text-emerald-400" : "text-rose-400"}`;
+    const deltaEl = document.getElementById('simGmvDelta');
+    deltaEl.textContent = `${delta >= 0 ? '+' : '-'}₹${Math.abs(delta).toLocaleString('en-IN')}`;
+    deltaEl.className = `text-2xl font-bold mt-1 ${delta >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
 
-    document.getElementById("simApprovedGmv").textContent = `Shadow Approved: ₹${(data.shadow_approved_gmv || 0).toLocaleString("en-IN")}`;
-    document.getElementById("simApproveShift").textContent = `${data.live_counts.APPROVE || 0} → ${data.shadow_counts.APPROVE || 0}`;
-    document.getElementById("simDeclineShift").textContent = `${data.live_counts.DECLINE || 0} → ${data.shadow_counts.DECLINE || 0}`;
+    document.getElementById('simApprovedGmv').textContent = `Shadow Approved: ₹${(data.shadow_approved_gmv || 0).toLocaleString('en-IN')}`;
+    document.getElementById('simApproveShift').textContent = `${data.live_counts.APPROVE || 0} → ${data.shadow_counts.APPROVE || 0}`;
+    document.getElementById('simDeclineShift').textContent = `${data.live_counts.DECLINE || 0} → ${data.shadow_counts.DECLINE || 0}`;
 
-    const tbody = document.getElementById("shadowDiffTableBody");
+    const tbody = document.getElementById('shadowDiffTableBody');
     if (!data.flipped_orders || data.flipped_orders.length === 0) {
       tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-500">No historical orders change decision under these cutoffs.</td></tr>`;
       return;
@@ -1446,83 +1514,78 @@ async function runShadowSimulation() {
       .map(
         (o) => `
         <tr class="hover:bg-slate-900/60">
-          <td class="px-4 py-3 font-mono text-xs text-indigo-300">${o.transaction_id}</td>
-          <td class="px-4 py-3">${o.full_name} <span class="text-xs text-slate-500">(${o.payment_method})</span></td>
-          <td class="px-4 py-3 font-medium">₹${Number(o.amount).toLocaleString("en-IN")}</td>
+          <td class="px-4 py-3 font-mono text-xs text-indigo-300">${escapeHtml(o.transaction_id)}</td>
+          <td class="px-4 py-3">${escapeHtml(o.full_name)} <span class="text-xs text-slate-500">(${escapeHtml(o.payment_method)})</span></td>
+          <td class="px-4 py-3 font-medium">₹${Number(o.amount).toLocaleString('en-IN')}</td>
           <td class="px-4 py-3 font-bold text-white">${o.risk_score}/100</td>
           <td class="px-4 py-3">${badgeForDecision(o.live_decision)}</td>
           <td class="px-4 py-3">${badgeForDecision(o.shadow_decision)}</td>
         </tr>`
       )
-      .join("");
+      .join('');
   } catch (err) {
-    console.error("Shadow simulation error:", err);
+    console.error('Shadow simulation error:', err);
   }
 }
 
 async function applyShadowToLive() {
-  const revVal = parseInt(document.getElementById("shadowReviewSlider").value, 10);
-  const decVal = parseInt(document.getElementById("shadowDeclineSlider").value, 10);
-  const liveRevInput = document.getElementById("reviewThresholdInput");
-  const liveDecInput = document.getElementById("declineThresholdInput");
+  const revVal = parseInt(document.getElementById('shadowReviewSlider').value, 10);
+  const decVal = parseInt(document.getElementById('shadowDeclineSlider').value, 10);
+  const cfgRev = document.getElementById('cfg-review');
+  const cfgDec = document.getElementById('cfg-decline');
 
-  if (liveRevInput) liveRevInput.value = revVal;
-  if (liveDecInput) liveDecInput.value = decVal;
-
-  if (typeof saveMerchantSettings === "function") {
-    await saveMerchantSettings();
-  } else {
-    alert(`Shadow thresholds (Review: ${revVal}, Decline: ${decVal}) copied to your live rule inputs—click Save Settings to publish.`);
-  }
+  if (cfgRev) cfgRev.value = revVal;
+  if (cfgDec) cfgDec.value = decVal;
+  saveSettings();
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  if (document.getElementById("shadowReviewSlider")) {
+document.addEventListener('DOMContentLoaded', () => {
+  if (document.getElementById('shadowReviewSlider')) {
     runShadowSimulation();
   }
 });
-function exportDisputePack(orderIdFromRow = "") {
-  const inputEl = document.getElementById("disputeOrderIdInput");
-  const orderId = (orderIdFromRow || (inputEl ? inputEl.value : "")).trim();
+
+function exportDisputePack(orderIdFromRow = '') {
+  const inputEl = document.getElementById('disputeOrderIdInput');
+  const orderId = (orderIdFromRow || (inputEl ? inputEl.value : '')).trim();
 
   if (!orderId) {
-    alert("Enter or select an Order ID first to generate its chargeback evidence pack.");
+    alert('Enter or select an Order ID first to generate its chargeback evidence pack.');
     return;
   }
 
-  const apiKey = localStorage.getItem("fs_api_key") || "fs_live_demo_key_2026";
-  const url = `/api/disputes/generate-pack?transaction_id=${encodeURIComponent(orderId)}&api_key=${encodeURIComponent(apiKey)}`;
-  window.open(url, "_blank", "noopener");
+  const url = `${API_BASE}/api/disputes/generate-pack?transaction_id=${encodeURIComponent(orderId)}&api_key=${encodeURIComponent(MERCHANT_API_KEY)}`;
+  window.open(url, '_blank', 'noopener');
 }
 
 function exportCurrentModalDisputePack() {
-  const idSpan = document.getElementById("modal-tx-id");
-  const spanText = idSpan ? idSpan.textContent : "";
-  const match = spanText.match(/\b(TXN-[A-Za-z0-9_-]+|ORD-[A-Za-z0-9_-]+)\b/);
-  const txId = (window.activeCaseTransactionId || (match ? match[1] : "")).trim();
+  const idSpan = document.getElementById('modal-tx-id');
+  const spanText = idSpan ? idSpan.textContent : '';
+  const match = spanText.match(/\b(TXN-[A-Za-z0-9_-]+|ORD-[A-Za-z0-9_-]+|#\d+[A-Za-z0-9_-]*)\b/);
+  const txId = (window.activeCaseTransactionId || (match ? match[1] : '')).trim();
 
   if (!txId) {
-    alert("Could not detect the active Transaction ID in this modal.");
+    alert('Could not detect the active Transaction ID in this modal.');
     return;
   }
 
   exportDisputePack(txId);
 }
+
 async function saveShopifyIntegration() {
-  const shopDomain = (document.getElementById("shopifyDomainInput")?.value || "").trim();
-  const shopifyToken = (document.getElementById("shopifyTokenInput")?.value || "").trim();
-  const shopifyWebhookSecret = (document.getElementById("shopifyWebhookSecretInput")?.value || "").trim();
-  const statusEl = document.getElementById("shopifyConnectStatus");
+  const shopDomain = (document.getElementById('shopifyDomainInput')?.value || '').trim();
+  const shopifyToken = (document.getElementById('shopifyTokenInput')?.value || '').trim();
+  const shopifyWebhookSecret = (document.getElementById('shopifyWebhookSecretInput')?.value || '').trim();
+  const statusEl = document.getElementById('shopifyConnectStatus');
 
   if (!shopDomain || !shopifyToken) {
-    alert("Enter both your .myshopify.com store domain and Admin API credentials.");
+    alert('Enter both your .myshopify.com store domain and Admin API credentials.');
     return;
   }
 
-  const apiKey = localStorage.getItem("fs_api_key") || "fs_live_demo_key_2026";
-  const res = await fetch("/api/integrations/shopify", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-API-Key": apiKey },
+  const res = await fetch(`${API_BASE}/api/integrations/shopify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-API-Key': MERCHANT_API_KEY },
     body: JSON.stringify({
       shop_domain: shopDomain,
       shopify_access_token: shopifyToken,
@@ -1533,31 +1596,8 @@ async function saveShopifyIntegration() {
   if (res.ok) {
     const data = await res.json();
     if (statusEl) statusEl.textContent = `Connected to ${data.shop_domain} — Auto-Tag, Hold & HMAC active.`;
+    showTopToast(`✓ Shopify integration saved for ${data.shop_domain}`);
   } else {
-    alert("Failed to save Shopify credentials. Check your API key and try again.");
-  }
-}
-async function overrideTransactionDecision(transactionId, newDecision) {
-  const noteEl = document.getElementById("modal-analyst-note");
-  const analystNote = noteEl ? noteEl.value.trim() : "";
-  const apiKey = localStorage.getItem("fs_api_key") || "fs_live_demo_key_2026";
-
-  const res = await fetch(`/api/transactions/${encodeURIComponent(transactionId)}/decision`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-API-Key": apiKey },
-    body: JSON.stringify({ decision: newDecision, analyst_note: analystNote }),
-  });
-
-  if (!res.ok) {
-    alert("Failed to update transaction decision.");
-    return;
-  }
-
-  const data = await res.json();
-  await syncHistoryFromBackend(true);
-  closeTxModal();
-
-  if (data.shopify_sync && data.shopify_sync.status === "ok") {
-    alert(`Order ${transactionId} updated to ${newDecision}.\nShopify Admin: ${data.shopify_sync.actions.join(", ")}`);
+    alert('Failed to save Shopify credentials. Check your API key and try again.');
   }
 }
