@@ -128,6 +128,11 @@ class ShopifyIntegrationRequest(BaseModel):
     shopify_webhook_secret: Optional[str] = ""
 
 
+class AnalystDecisionRequest(BaseModel):
+    decision: str  # APPROVE | REVIEW | DECLINE
+    analyst_note: Optional[str] = ""
+
+
 class AccountLifecycleEvent(BaseModel):
     event_type: str  # signup | login | password_reset | loyalty_redeem
     email: str
@@ -445,11 +450,17 @@ def analyze_endpoint(tx: TransactionRequest, x_api_key: Optional[str] = Header(d
     c_bonus, c_reasons = check_and_update_consortium(
         merchant_id, payload["email"], result["phone_hash"], result["address_hash"]
     )
+    # Never apply consortium trust discount when synthetic identity signals were detected
+    if result["fraud_type"] == "Synthetic Identity" and c_bonus < 0:
+        c_bonus = 0
     result["risk_score"] = max(0, min(100, result["risk_score"] + c_bonus))
     result["reasons"].extend(c_reasons)
     if result["risk_score"] >= 65:
         result["decision"] = "DECLINE"
         result["warehouse_action"] = "HOLD / CANCEL ORDER"
+    elif result["risk_score"] >= 35 and result["decision"] == "APPROVE":
+        result["decision"] = "REVIEW"
+        result["warehouse_action"] = "MANUAL VERIFICATION"
     record_consortium_outcome(
         merchant_id, result["decision"], payload["email"], result["phone_hash"], result["address_hash"]
     )
@@ -869,6 +880,154 @@ def apply_shopify_risk_actions(
         return {"status": "error", "detail": str(exc)}
 
 
+def release_shopify_order_hold(
+    merchant_id: int,
+    shopify_order_id: str,
+    analyst_note: str = "",
+):
+    """Release on_hold fulfillment orders in Shopify and swap tag to FraudShield-APPROVE."""
+    numeric_order_id = "".join(ch for ch in str(shopify_order_id or "") if ch.isdigit())
+    if not numeric_order_id:
+        return {"skipped": "No numeric Shopify order ID stored for this transaction"}
+
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        "SELECT shop_domain, shopify_access_token FROM merchants WHERE id = ?",
+        (merchant_id,),
+    )
+    row = cur.fetchone()
+    conn.close()
+
+    if not row or not row["shop_domain"] or not row["shopify_access_token"]:
+        return {"skipped": "Shopify Admin credentials not configured for this workspace"}
+
+    shop_domain = row["shop_domain"]
+    token = row["shopify_access_token"]
+    actions_taken = []
+
+    try:
+        # 1. Replace FraudShield-DECLINE / FraudShield-REVIEW tag with FraudShield-APPROVE
+        order_resp = _shopify_api_call(shop_domain, token, f"orders/{numeric_order_id}.json", "GET")
+        existing_tags = order_resp.get("order", {}).get("tags", "")
+        tag_list = [
+            t.strip()
+            for t in existing_tags.split(",")
+            if t.strip() and t.strip() not in ("FraudShield-DECLINE", "FraudShield-REVIEW")
+        ]
+        if "FraudShield-APPROVE" not in tag_list:
+            tag_list.append("FraudShield-APPROVE")
+
+        note_detail = analyst_note.strip() or "Analyst verified order and cleared hold"
+        _shopify_api_call(
+            shop_domain,
+            token,
+            f"orders/{numeric_order_id}.json",
+            "PUT",
+            {
+                "order": {
+                    "id": int(numeric_order_id),
+                    "tags": ", ".join(tag_list),
+                    "note": f"[FraudShield AI] Analyst Override: APPROVE — {note_detail}",
+                }
+            },
+        )
+        actions_taken.append("Tagged FraudShield-APPROVE")
+
+        # 2. Release any on_hold fulfillment orders so warehouse can ship
+        fo_resp = _shopify_api_call(
+            shop_domain, token, f"orders/{numeric_order_id}/fulfillment_orders.json", "GET"
+        )
+        for fo in fo_resp.get("fulfillment_orders", []):
+            if fo.get("status") == "on_hold":
+                fo_id = fo["id"]
+                _shopify_api_call(
+                    shop_domain,
+                    token,
+                    f"fulfillment_orders/{fo_id}/release_hold.json",
+                    "POST",
+                    {},
+                )
+                actions_taken.append(f"Released hold on FulfillmentOrder #{fo_id}")
+
+        return {"status": "ok", "actions": actions_taken}
+    except Exception as exc:
+        return {"status": "error", "detail": str(exc)}
+
+
+@app.post("/api/transactions/{transaction_id}/decision")
+def override_transaction_decision(
+    transaction_id: str,
+    req: AnalystDecisionRequest,
+    x_api_key: Optional[str] = Header(default=None),
+):
+    """Update transaction decision from analyst modal and auto-release or apply Shopify holds."""
+    merchant_id = resolve_merchant(x_api_key)
+    new_decision = (req.decision or "APPROVE").strip().upper()
+    if new_decision not in ("APPROVE", "REVIEW", "DECLINE"):
+        raise HTTPException(status_code=400, detail="Decision must be APPROVE, REVIEW, or DECLINE.")
+
+    warehouse_action = (
+        "SHIP IMMEDIATELY"
+        if new_decision == "APPROVE"
+        else "MANUAL VERIFICATION"
+        if new_decision == "REVIEW"
+        else "HOLD / CANCEL ORDER"
+    )
+    note_text = (req.analyst_note or "").strip() or f"Manually set to {new_decision} by analyst."
+
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        SELECT id, shopify_order_id, risk_score, reasons, email, phone_hash, address_hash
+        FROM transactions
+        WHERE merchant_id = ? AND transaction_id = ?
+        ORDER BY id DESC LIMIT 1
+        """,
+        (merchant_id, transaction_id.strip()),
+    )
+    tx = cur.fetchone()
+    if not tx:
+        conn.close()
+        raise HTTPException(status_code=404, detail=f"Transaction '{transaction_id}' not found.")
+
+    cur.execute(
+        """
+        UPDATE transactions
+        SET decision = ?, warehouse_action = ?, analyst_note = ?
+        WHERE id = ?
+        """,
+        (new_decision, warehouse_action, note_text, tx["id"]),
+    )
+    conn.commit()
+    conn.close()
+
+    record_consortium_outcome(
+        merchant_id, new_decision, tx["email"] or "", tx["phone_hash"] or "", tx["address_hash"] or ""
+    )
+
+    shopify_sync = {"skipped": "No linked Shopify order ID"}
+    shopify_oid = tx["shopify_order_id"] or ""
+    if shopify_oid:
+        if new_decision == "APPROVE":
+            shopify_sync = release_shopify_order_hold(merchant_id, shopify_oid, note_text)
+        else:
+            reasons_list = json.loads(tx["reasons"] or "[]") if tx["reasons"] else [note_text]
+            shopify_sync = apply_shopify_risk_actions(
+                merchant_id, shopify_oid, new_decision, int(tx["risk_score"] or 0), reasons_list
+            )
+
+    return {
+        "status": "updated",
+        "transaction_id": transaction_id,
+        "decision": new_decision,
+        "warehouse_action": warehouse_action,
+        "analyst_note": note_text,
+        "shopify_sync": shopify_sync,
+    }
+
+
 @app.post("/api/webhook/shopify")
 async def shopify_webhook(
     request: Request,
@@ -915,8 +1074,12 @@ async def shopify_webhook(
     billing = order.get("billing_address") or {}
     customer = order.get("customer") or {}
 
+    raw_name = str(order.get("name") or order.get("id") or "SHOP-ORD")
+    if raw_name == "#9999":
+        raw_name = f"#9999-{datetime.utcnow().strftime('%H%M%S')}"
+
     tx_req = TransactionRequest(
-        transaction_id=str(order.get("name") or order.get("id") or "SHOP-ORD"),
+        transaction_id=raw_name,
         full_name=f"{customer.get('first_name', '')} {customer.get('last_name', '')}".strip() or shipping.get("name", "Unknown"),
         email=order.get("email") or customer.get("email") or "",
         phone_number=shipping.get("phone") or order.get("phone") or "",
@@ -931,9 +1094,26 @@ async def shopify_webhook(
 
     result = analyze_endpoint(tx_req, x_api_key=resolved_key)
 
-    # Trigger Shopify Admin auto-tagging & fulfillment hold using Shopify's numeric order ID
+    # Persist Shopify's numeric order ID and trigger auto-tagging & fulfillment hold
     shopify_numeric_id = str(order.get("id") or "")
     if shopify_numeric_id and isinstance(result, dict):
+        conn = get_connection()
+        cur = conn.cursor()
+        cur.execute(
+            """
+            UPDATE transactions
+            SET shopify_order_id = ?
+            WHERE id = (
+                SELECT id FROM transactions
+                WHERE merchant_id = ? AND transaction_id = ?
+                ORDER BY id DESC LIMIT 1
+            )
+            """,
+            (shopify_numeric_id, merchant_id, tx_req.transaction_id),
+        )
+        conn.commit()
+        conn.close()
+
         result["shopify_sync"] = apply_shopify_risk_actions(
             merchant_id=merchant_id,
             shopify_order_id=shopify_numeric_id,

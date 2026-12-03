@@ -323,21 +323,18 @@ def score_order(tx: dict, merchant_id: int = 1) -> dict:
     phone_digits = "".join(ch for ch in phone_raw if ch.isdigit())
     ship_clean = (payload.get("shipping_address") or "").strip().lower()
 
-    # 1. RFC 2606 reserved test domains & placeholder emails (e.g. jon@example.com)
     if email_clean.endswith(("@example.com", "@example.org", "@example.net", "@test.com", "@test.org")):
-        score += 30
+        score += 35
         reasons.append(f"Placeholder / RFC test email domain ({email_clean.split('@')[-1]})")
         if fraud_type == "Clean":
             fraud_type = "Synthetic Identity"
 
-    # 2. Alphanumeric vanity numbers (555-555-SHIP) or fictional 555 / 000 exchanges
     if any(ch.isalpha() for ch in phone_raw) or phone_digits.startswith(("555", "1555", "000")):
-        score += 30
+        score += 35
         reasons.append(f"Invalid or fictional vanity phone number ({phone_raw})")
         if fraud_type == "Clean":
             fraud_type = "Synthetic Identity"
 
-    # 3. Dummy / placeholder street or city strings (e.g. 123 Shipping Street, Shippington)
     if any(tok in ship_clean for tok in ("123 shipping", "shippington", "123 fake", "test street")):
         score += 25
         reasons.append("Placeholder / synthetic shipping address detected")
