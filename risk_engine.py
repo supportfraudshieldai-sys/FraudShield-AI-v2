@@ -317,3 +317,15 @@ def score_order(tx: dict, merchant_id: int = 1) -> dict:
         "phone_hash": phone_hash,
         "address_hash": address_hash,
     }
+# Synthetic / placeholder email & vanity phone checks
+    email_lower = (payload.get("email") or "").strip().lower()
+    phone_raw = (payload.get("phone_number") or "").strip()
+    digits_only = "".join(ch for ch in phone_raw if ch.isdigit())
+
+    if email_lower.endswith(("@example.com", "@example.org", "@example.net", "@test.com")):
+        score += 30
+        reasons.append("Placeholder / RFC test email domain detected (Synthetic Identity signal)")
+
+    if any(ch.isalpha() for ch in phone_raw) or digits_only.startswith(("555", "1555", "000")):
+        score += 30
+        reasons.append(f"Invalid or fictional vanity phone number ({phone_raw})")
