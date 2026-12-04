@@ -26,6 +26,7 @@ let history = JSON.parse(localStorage.getItem('fraud_history') || '[]');
 let settings = JSON.parse(localStorage.getItem('fraud_settings') || '{"decline":65,"review":35,"whitelist":""}');
 let lastBatchResults = [];
 let currentFilter = 'ALL';
+let isViewingArchivedLogs = false;
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -138,6 +139,7 @@ function applyMerchantSession(data) {
   localStorage.setItem('fraudshield_merchant', JSON.stringify(data));
   refreshMerchantBadge();
   history = [];
+  isViewingArchivedLogs = false;
   localStorage.removeItem('fraud_history');
   renderHistory();
   renderAnalytics();
@@ -154,6 +156,7 @@ function logoutMerchantWorkspace() {
   localStorage.removeItem('fraudshield_merchant');
   localStorage.removeItem('fraud_history');
   history = [];
+  isViewingArchivedLogs = false;
   refreshMerchantBadge();
   renderHistory();
   renderAnalytics();
@@ -643,6 +646,25 @@ async function overrideTransactionDecision(transactionId, newDecision) {
     }
 
     const data = await res.json();
+    // Optimistically reflect updated decision and analyst note in local state immediately
+    history = history.map(item =>
+      item.transaction_id === transactionId
+        ? {
+            ...item,
+            decision: data.decision || newDecision,
+            warehouse_action: data.warehouse_action || item.warehouse_action,
+            analyst_note: data.analyst_note || analystNote,
+            shopify_sync_status:
+              data.shopify_sync && data.shopify_sync.status === 'ok'
+                ? data.shopify_sync.actions.join(', ')
+                : item.shopify_sync_status
+          }
+        : item
+    );
+    localStorage.setItem('fraud_history', JSON.stringify(history));
+    renderHistory();
+    renderAnalytics();
+
     await syncHistoryFromBackend(false);
     closeTxModal();
 
@@ -652,7 +674,6 @@ async function overrideTransactionDecision(transactionId, newDecision) {
       showTopToast(`✓ Order ${transactionId} updated to ${newDecision}.`);
     }
   } catch (err) {
-    // Offline/local fallback if backend is unreachable
     history = history.map(item => {
       if (item.transaction_id === transactionId) {
         return {
@@ -718,7 +739,7 @@ function openTxModal(txId) {
       <div><span class="text-slate-400 block">Phone Number</span><strong class="text-white">${escapeHtml(tx.phone_number || '—')}</strong></div>
       <div><span class="text-slate-400 block">Card BIN / Last 4</span><strong class="text-white font-mono">${escapeHtml(tx.card_bin || 'N/A')} •••• ${escapeHtml(tx.card_last4 || 'N/A')}</strong></div>
       <div><span class="text-slate-400 block">IP Country</span><strong class="text-white">${escapeHtml(tx.ip_country || 'Unknown')}</strong></div>
-      <div><span class="text-slate-400 block">Analyst Status</span><strong class="text-cyan-400">${escapeHtml(tx.analyst_note || 'Automated Decision')}</strong></div>
+      <div><span class="text-slate-400 block">Analyst Status &amp; Note</span><strong class="text-cyan-400">${escapeHtml(tx.analyst_note || 'Automated Decision')}</strong></div>
       <div class="sm:col-span-2"><span class="text-slate-400 block">Billing Address</span><strong class="text-white">${escapeHtml(tx.billing_address || '—')}</strong></div>
       <div class="sm:col-span-2"><span class="text-slate-400 block">Shipping Address</span><strong class="text-white">${escapeHtml(tx.shipping_address || '—')}</strong></div>
     </div>
@@ -804,6 +825,7 @@ function copyCurrentModalDisputeReport() {
     `Card BIN/Last4 : ${tx.card_bin || 'N/A'}******${tx.card_last4 || 'N/A'} (IP Country: ${tx.ip_country})`,
     `Shipping Addr  : ${tx.shipping_address}`,
     `Risk Verdict   : ${tx.decision} (Score: ${tx.risk_score}/100 — ${getClassificationLabel(tx)})`,
+    `Analyst Note   : ${tx.analyst_note || 'None'}`,
     `Evidence Signals:`,
     ...(tx.reasons && tx.reasons.length ? tx.reasons.map(r => `  - ${r}`) : ['  - All identity, geolocation, and behavioral checks passed'])
   ].join('\n');
@@ -865,6 +887,7 @@ async function handleFormSubmit(e) {
     });
     if (!res.ok) throw new Error('API analyze failed');
     const result = await res.json();
+    isViewingArchivedLogs = false;
     history.unshift(result);
     localStorage.setItem('fraud_history', JSON.stringify(history));
     renderResult(result);
@@ -1120,6 +1143,7 @@ function exportAuditedExcel() {
     'Order Amount': Number(t.amount || 0),
     'Risk Score (0-100)': Number(t.risk_score || 0),
     'Decision': safeCell(t.decision || 'APPROVE'),
+    'Analyst Note': safeCell(t.analyst_note || ''),
     'Warehouse Dispatch Action': safeCell(
       t.warehouse_action ||
         (t.decision === 'DECLINE'
@@ -1140,7 +1164,7 @@ function exportAuditedExcel() {
   const worksheet = XLSX.utils.json_to_sheet(rows);
   worksheet['!cols'] = [
     { wch: 18 }, { wch: 22 }, { wch: 26 }, { wch: 16 }, { wch: 14 }, { wch: 14 },
-    { wch: 16 }, { wch: 12 }, { wch: 36 }, { wch: 24 }, { wch: 48 }, { wch: 20 }
+    { wch: 16 }, { wch: 12 }, { wch: 28 }, { wch: 36 }, { wch: 24 }, { wch: 48 }, { wch: 20 }
   ];
 
   const workbook = XLSX.utils.book_new();
@@ -1185,7 +1209,13 @@ function setLogFilter(type) {
   currentFilter = type;
   document.getElementById('clear-filter-btn')?.classList.toggle('hidden', type === 'ALL');
   const headerEl = document.getElementById('log-header');
-  if (headerEl) headerEl.innerText = type === 'ALL' ? 'Recent Analyzed Transactions' : `Filtered: ${type}`;
+  if (headerEl) {
+    if (isViewingArchivedLogs) {
+      headerEl.innerText = `Cleared Logs History (30-Day Retention)`;
+    } else {
+      headerEl.innerText = type === 'ALL' ? 'Recent Analyzed Transactions' : `Filtered: ${type}`;
+    }
+  }
   renderHistory();
 }
 
@@ -1242,13 +1272,17 @@ function renderHistory() {
       String(t.transaction_id || '').toLowerCase().includes(searchVal) ||
       String(t.full_name || '').toLowerCase().includes(searchVal) ||
       String(t.email || '').toLowerCase().includes(searchVal) ||
-      String(t.phone_number || '').toLowerCase().includes(searchVal);
+      String(t.phone_number || '').toLowerCase().includes(searchVal) ||
+      String(t.analyst_note || '').toLowerCase().includes(searchVal);
 
     return matchesFilter && matchesSearch;
   });
 
   if (!filtered.length) {
-    tbody.innerHTML = `<tr><td colspan="9" class="py-6 px-4 text-center text-slate-500">No analyzed transactions in this workspace yet. Run the Simulator, upload a sheet, or trigger a Shopify order.</td></tr>`;
+    const emptyMsg = isViewingArchivedLogs
+      ? 'No cleared logs in the 30-day archive.'
+      : 'No analyzed transactions in this workspace yet. Run the Simulator, upload a sheet, or trigger a Shopify order.';
+    tbody.innerHTML = `<tr><td colspan="9" class="py-6 px-4 text-center text-slate-500">${emptyMsg}</td></tr>`;
     return;
   }
 
@@ -1262,6 +1296,10 @@ function renderHistory() {
           ? 'text-amber-400'
           : 'text-emerald-400';
 
+      const analystNoteBadge = t.analyst_note
+        ? `<div class="text-[11px] text-cyan-300 mt-0.5 truncate max-w-[180px]" title="${escapeHtml(t.analyst_note)}">💬 ${escapeHtml(t.analyst_note)}</div>`
+        : '';
+
       const syncText = t.shopify_sync_status
         ? `<span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 text-[11px]">${escapeHtml(t.shopify_sync_status)}</span>`
         : `<span class="text-slate-600">—</span>`;
@@ -1274,7 +1312,10 @@ function renderHistory() {
           <td class="py-3 px-3 text-xs text-slate-300">${escapeHtml(t.phone_number || '—')}</td>
           <td class="py-3 px-3 text-xs font-semibold text-white">$${Number(t.amount || 0).toFixed(2)}</td>
           <td class="py-3 px-3 text-xs font-bold text-white">${t.risk_score ?? 0}</td>
-          <td class="py-3 px-3 text-xs font-black ${decisionColor}">${escapeHtml(t.decision || 'APPROVE')}</td>
+          <td class="py-3 px-3 text-xs">
+            <div class="font-black ${decisionColor}">${escapeHtml(t.decision || 'APPROVE')}</div>
+            ${analystNoteBadge}
+          </td>
           <td class="py-3 px-3 text-xs text-slate-300">${escapeHtml(classification)}</td>
           <td class="py-3 px-3 text-xs">${syncText}</td>
         </tr>
@@ -1283,11 +1324,41 @@ function renderHistory() {
     .join('');
 }
 
-function clearHistory() {
-  history = [];
-  localStorage.removeItem('fraud_history');
-  setLogFilter('ALL');
-  renderAnalytics();
+async function clearHistory() {
+  if (!confirm('Move all current logs to Cleared History? They will stay accessible for 30 days before automatically vanishing.')) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/transactions/clear`, {
+      method: 'POST',
+      headers: { 'x-api-key': MERCHANT_API_KEY }
+    });
+    if (!res.ok) throw new Error('Failed to archive logs on server');
+    history = [];
+    isViewingArchivedLogs = false;
+    localStorage.removeItem('fraud_history');
+    setLogFilter('ALL');
+    renderAnalytics();
+    showTopToast('Logs moved to 30-day Cleared History.');
+  } catch (err) {
+    alert(`Clear Logs Error: ${err.message}`);
+  }
+}
+
+async function viewClearedArchive() {
+  try {
+    const res = await fetch(`${API_BASE}/api/transactions/archived`, {
+      headers: { 'x-api-key': MERCHANT_API_KEY }
+    });
+    if (!res.ok) throw new Error('Could not load 30-day cleared history');
+    const data = await res.json();
+    isViewingArchivedLogs = true;
+    history = Array.isArray(data.transactions) ? data.transactions : [];
+    const headerEl = document.getElementById('log-header');
+    if (headerEl) headerEl.innerText = `Cleared Logs History (Auto-vanishes after 30 days • ${history.length})`;
+    renderHistory();
+    showTopToast('Viewing 30-day cleared history. Click Refresh Feed to return to active logs.');
+  } catch (err) {
+    alert(err.message);
+  }
 }
 
 // ==========================================
@@ -1409,6 +1480,7 @@ async function toggleMerchantPlan(merchantId, targetPlan) {
 // LIVE BACKEND POLLING & INITIALIZATION
 // ==========================================
 async function syncHistoryFromBackend(notifyOnManual = false) {
+  if (isViewingArchivedLogs && !notifyOnManual) return;
   try {
     const res = await fetch(`${API_BASE}/api/transactions`, {
       headers: { 'x-api-key': MERCHANT_API_KEY }
@@ -1416,11 +1488,16 @@ async function syncHistoryFromBackend(notifyOnManual = false) {
     if (!res.ok) return;
     const data = await res.json();
     if (Array.isArray(data.transactions)) {
+      isViewingArchivedLogs = false;
       history = data.transactions;
       localStorage.setItem('fraud_history', JSON.stringify(history));
+      const headerEl = document.getElementById('log-header');
+      if (headerEl && currentFilter === 'ALL') {
+        headerEl.innerText = 'Recent Analyzed Transactions';
+      }
       renderHistory();
       renderAnalytics();
-      if (notifyOnManual) showTopToast(`Synced ${getUniqueHistory().length} orders from database.`);
+      if (notifyOnManual) showTopToast(`Synced ${getUniqueHistory().length} active orders from database.`);
     }
   } catch (err) {
     console.info('Running in offline browser mode.');

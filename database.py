@@ -216,6 +216,13 @@ def init_db():
             created_at TEXT NOT NULL
         )
     """)
+    if USE_POSTGRES:
+        cur.execute("ALTER TABLE transactions ADD COLUMN IF NOT EXISTS cleared_at TEXT")
+    else:
+        cur.execute("PRAGMA table_info(transactions)")
+        tx_cols = {row["name"] for row in cur.fetchall()}
+        if "cleared_at" not in tx_cols:
+            cur.execute("ALTER TABLE transactions ADD COLUMN cleared_at TEXT")
 
     cur.execute("SELECT id FROM merchants WHERE api_key = ?", ("fs_live_demo_key_2026",))
     if not cur.fetchone():

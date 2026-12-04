@@ -576,14 +576,75 @@ def analyze_bulk_endpoint(batch: BulkTransactionRequest, x_api_key: Optional[str
 
     return {"processed": len(results), "transactions": results}
 
+def _purge_expired_cleared_logs(cur):
+    cutoff = (datetime.utcnow() - timedelta(days=30)).isoformat()
+    cur.execute(
+        "DELETE FROM transactions WHERE cleared_at IS NOT NULL AND cleared_at < ?",
+        (cutoff,),
+    )
+
 
 @app.get("/api/transactions")
 def list_transactions(x_api_key: Optional[str] = Header(default=None)):
     merchant_id = resolve_merchant(x_api_key)
     conn = get_connection()
     cur = conn.cursor()
+    _purge_expired_cleared_logs(cur)
+    conn.commit()
     cur.execute(
-        "SELECT * FROM transactions WHERE merchant_id = ? ORDER BY id DESC LIMIT 500",
+        """
+        SELECT * FROM transactions
+        WHERE merchant_id = ? AND (cleared_at IS NULL OR cleared_at = '')
+        ORDER BY id DESC LIMIT 500
+        """,
+        (merchant_id,),
+    )
+    rows = []
+    for r in cur.fetchall():
+        item = dict(r)
+        item["reasons"] = json.loads(item["reasons"] or "[]")
+        item["timestamp"] = item["created_at"]
+        rows.append(item)
+    conn.close()
+    return {"transactions": rows}
+
+
+@app.post("/api/transactions/clear")
+def clear_active_transactions(x_api_key: Optional[str] = Header(default=None)):
+    """Archive active logs into 30-day cleared history instead of permanent deletion."""
+    merchant_id = resolve_merchant(x_api_key)
+    now = datetime.utcnow().isoformat()
+    conn = get_connection()
+    cur = conn.cursor()
+    _purge_expired_cleared_logs(cur)
+    cur.execute(
+        """
+        UPDATE transactions
+        SET cleared_at = ?
+        WHERE merchant_id = ? AND (cleared_at IS NULL OR cleared_at = '')
+        """,
+        (now, merchant_id),
+    )
+    archived_count = cur.rowcount
+    conn.commit()
+    conn.close()
+    return {"status": "archived", "archived_count": archived_count, "retention_days": 30}
+
+
+@app.get("/api/transactions/archived")
+def list_archived_transactions(x_api_key: Optional[str] = Header(default=None)):
+    """Return cleared logs within the 30-day retention window."""
+    merchant_id = resolve_merchant(x_api_key)
+    conn = get_connection()
+    cur = conn.cursor()
+    _purge_expired_cleared_logs(cur)
+    conn.commit()
+    cur.execute(
+        """
+        SELECT * FROM transactions
+        WHERE merchant_id = ? AND cleared_at IS NOT NULL AND cleared_at != ''
+        ORDER BY cleared_at DESC, id DESC LIMIT 500
+        """,
         (merchant_id,),
     )
     rows = []
