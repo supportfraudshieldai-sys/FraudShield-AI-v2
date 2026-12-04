@@ -841,22 +841,26 @@ def _get_shopify_bearer_token(shop_domain: str, raw_credential: str) -> str:
 
 
 def _shopify_api_call(shop_domain: str, access_token: str, path: str, method: str = "GET", payload: dict = None):
-    resolved_token = _get_shopify_bearer_token(shop_domain, access_token)
-    url = f"https://{shop_domain}/admin/api/2025-10/{path.lstrip('/')}"
-    data = json.dumps(payload).encode("utf-8") if payload is not None else None
-    req = urllib.request.Request(
-        url,
-        data=data,
-        method=method,
-        headers={
-            "X-Shopify-Access-Token": resolved_token,
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=8) as resp:
-        body = resp.read().decode("utf-8")
-        return json.loads(body) if body else {}
+    try:
+        resolved_token = _get_shopify_bearer_token(shop_domain, access_token)
+        url = f"https://{shop_domain}/admin/api/2025-10/{path.lstrip('/')}"
+        data = json.dumps(payload).encode("utf-8") if payload is not None else None
+        req = urllib.request.Request(
+            url,
+            data=data,
+            method=method,
+            headers={
+                "X-Shopify-Access-Token": resolved_token,
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            body = resp.read().decode("utf-8")
+            return json.loads(body) if body else {}
+    except urllib.error.HTTPError as http_err:
+        err_body = http_err.read().decode("utf-8", errors="ignore")
+        raise RuntimeError(f"{path} -> {http_err.code}: {err_body[:180]}")
 
 
 def apply_shopify_risk_actions(
